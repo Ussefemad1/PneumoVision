@@ -528,7 +528,7 @@ def pad_zeros(arr, args, min_length=None):
     dtype = arr[0].dtype
     seq_length = [x.shape[0] for x in arr]
     max_len = max(seq_length)
-    if args.task == "in-hospital-mortality":
+    if args.task in ("in-hospital-mortality", "pneumonia-48h"):
         min_length=None
     elif args.fusion_type == 'metra':
         min_length = 2646

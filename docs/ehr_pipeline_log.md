@@ -122,3 +122,29 @@ Paper settings (`scripts/mortality/Unimodal/EHR.sh`): as phenotyping, with `--nu
 
 - Best validation epoch 3 (val AUROC 0.870); early stopping ended the run after epoch 18.
 - Our death rate is slightly higher than the paper's (13.7% vs 12.5% in train).
+
+## Task A: EHR LSTM, pneumonia from the first 48 h (2026-11-25)
+
+Same settings as mortality (LSTM, `unimodal_ehr`, batch 16, lr 1e-3, patience 15, EHR only), with
+`--task pneumonia-48h --num_classes 1 --labels_set mortality`. Data: 30 September build,
+29,171 / 2,161 / 5,302 stays, pneumonia 18.65 / 18.23 / 17.90%.
+
+| Metric (test, 5,302 stays) | Ours (95% CI) | Chance level |
+|---|---|---|
+| AUROC | 0.776 (0.760–0.791) | 0.50 |
+| AUPRC | 0.430 (0.398–0.463) | 0.18 |
+
+- Best validation epoch 3 (val AUROC 0.768, AUPRC 0.416); early stopping ended the run after epoch 18.
+- No paper value exists for this task. The roadmap's 0.83–0.88 target is for the full multimodal model.
+- One run, one learning rate, no seed repeats.
+- The label comes from admission-level diagnosis codes, which do not give pneumonia onset. Describe this as
+  prediction from the first 48 hours, not as proven early detection.
+- Code: Task A uses the mortality (48 h) normalizer (`fusion_main.py`) and is not padded to 2,646 steps
+  (`DataFusion.py`).
+- Open: the 48 h x-ray/report window in `DataFusion.py` and the 48-step sizes in `models/fusion.py` still apply
+  only to mortality. Extend both before adding other modalities, or later data can leak in.
+
+### Correction to E2 (missing pneumonia codes)
+
+The search covered ICD-10 J12–J18 and ICD-9 480–486 only, so "four codes missing" means at least four. Influenza
+with pneumonia (J10.0x, J11.0x) and ventilator-associated pneumonia (J95.851) have not been checked.

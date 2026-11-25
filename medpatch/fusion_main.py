@@ -84,7 +84,7 @@ normalizer = Normalizer(fields=cont_channels)  # choose here which columns to st
 normalizer_state = args.normalizer_state
 if normalizer_state is None:
     # Use the shipped normalizer matching the task (previously 'ph' was loaded for every task).
-    prefix = 'ihm' if args.task == 'in-hospital-mortality' else 'ph'
+    prefix = 'ihm' if args.task in ('in-hospital-mortality', 'pneumonia-48h') else 'ph'
     normalizer_state = 'normalizers/{}_ts{}.input_str_previous.start_time_zero.normalizer'.format(prefix, args.timestep)
     normalizer_state = os.path.join(os.path.dirname(__file__), normalizer_state)
 print(f'Normalizer: {normalizer_state}')
