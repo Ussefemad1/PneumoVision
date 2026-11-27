@@ -148,3 +148,22 @@ Same settings as mortality (LSTM, `unimodal_ehr`, batch 16, lr 1e-3, patience 15
 
 The search covered ICD-10 J12–J18 and ICD-9 480–486 only, so "four codes missing" means at least four. Influenza
 with pneumonia (J10.0x, J11.0x) and ventilator-associated pneumonia (J95.851) have not been checked.
+
+## Task A, 25-label version (2026-11-27)
+
+Rerun requested by the team for consistency with phenotyping: `--labels_set pheno --num_classes 25`, pneumonia is
+column 21. Data rebuilt with the team's `scripts/make_pneumonia48h.py` (same stays and pneumonia labels as the
+one-label build), PATCH 2 from `scripts/colab_patches.py`, ihm_ normalizer, otherwise the same settings as above.
+Splits 29,171 / 2,161 / 5,302 stays.
+
+| Metric (test, 5,302 stays) | Ours (95% CI) |
+|---|---|
+| Pneumonia (column 21) AUROC | 0.789 (0.773–0.803) |
+| Pneumonia (column 21) AUPRC | 0.450 (0.416–0.482) |
+| 25-label macro AUROC | 0.742 (0.724–0.758) |
+| 25-label macro AUPRC | 0.434 (0.406–0.465) |
+
+- Best validation epoch 7 (val macro AUROC 0.741, AUPRC 0.433); early stopping ended the run after epoch 22.
+- Pneumonia is better than the one-label run (0.776 / 0.430); the CIs overlap. One run, no seed repeats.
+- Fix needed: a one-sample last validation batch (2,161 = 135 x 16 + 1) crashed BCE with 25 labels
+  (`MSMA_trainer.validate` now unsqueezes the prediction).

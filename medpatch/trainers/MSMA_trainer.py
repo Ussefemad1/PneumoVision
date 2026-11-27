@@ -284,6 +284,9 @@ class MSMA_Trainer(Trainer):
                     if self.args.fusion_type != 'uni_cxr':
                         if len(pred.shape) > 1:
                              pred = pred.squeeze()
+                    # A one-sample multi-label batch (e.g. 2,161 val stays = 135x16 + 1) squeezes to [classes]
+                    if pred.dim() == 1 and y.dim() == 2 and y.shape[0] == 1:
+                        pred = pred.unsqueeze(0)
                     if 'c-unimodal' in self.args.fusion_type:
                         if self.args.task == 'phenotyping':
                             y = y.unsqueeze(1).repeat(1, pred.shape[1], 1)

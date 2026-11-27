@@ -246,7 +246,7 @@ def loadmetadata(args, discharge_notes, radiology_reports, cxr_reports):
                     cxr_merged_icustays_during = cxr_merged_icustays_during.loc[
                     ((cxr_merged_icustays_during['radiology_charttime'] >= cxr_merged_icustays_during.intime)&(cxr_merged_icustays_during['radiology_charttime'] <= cxr_merged_icustays_during.endtime))]
                     
-        if args.task == 'in-hospital-mortality':
+        if args.task in ('in-hospital-mortality', 'pneumonia-48h'):
             print("this is mortality")
             end_time = cxr_merged_icustays.intime + pd.DateOffset(hours=48)
             #print("end_time:",end_time)
@@ -350,7 +350,7 @@ def loadmetadata(args, discharge_notes, radiology_reports, cxr_reports):
         rr_ehr_merged_icustays.intime = pd.to_datetime(rr_ehr_merged_icustays.intime)
         rr_ehr_merged_icustays.outtime = pd.to_datetime(rr_ehr_merged_icustays.outtime)
         
-        if args.task == 'in-hospital-mortality':
+        if args.task in ('in-hospital-mortality', 'pneumonia-48h'):
             print("this is mortality")
             print("Processing in-hospital mortality task...")
             end_time = cxr_ehr_merged_icustays.intime + pd.DateOffset(hours=48)
