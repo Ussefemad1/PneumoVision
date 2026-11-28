@@ -2,11 +2,8 @@ import { ROLES, type Role } from '@pneumovision/shared';
 import { Schema, model, type HydratedDocument, type InferSchemaType } from 'mongoose';
 
 /**
- * Platform users.
- *
- * TODO(phase-3): MFA (`mfa.enabled` / `mfa.secretEnc`), `lastLoginAt`,
- * `failedLoginCount` and `lockedUntil` for account lockout. The demo has
- * password auth only.
+ * Platform users. Failed-login state is stored per account so the login
+ * endpoint can enforce a temporary lockout independently of IP rate limits.
  */
 const userSchema = new Schema(
   {
@@ -19,11 +16,14 @@ const userSchema = new Schema(
       maxlength: 254,
       match: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
     },
-    // argon2id. Never selected by default, so a stray `.find()` cannot leak it.
+    // argon2id. Never selected by default, so password hashes stay private.
     passwordHash: { type: String, required: true, select: false },
     name: { type: String, required: true, trim: true, maxlength: 120 },
     role: { type: String, required: true, enum: ROLES },
     isActive: { type: Boolean, required: true, default: true },
+    failedLoginCount: { type: Number, required: true, default: 0, min: 0 },
+    lockedUntil: { type: Date, default: null },
+    lastLoginAt: { type: Date, default: null },
   },
   { timestamps: true, strict: 'throw' },
 );

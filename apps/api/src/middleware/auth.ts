@@ -1,8 +1,9 @@
 import type { CurrentUser, Role } from '@pneumovision/shared';
-import type { NextFunction, Request, Response } from 'express';
+import type { NextFunction, Request, RequestHandler, Response } from 'express';
 
 import type { Env } from '../config/env.js';
 import { ACCESS_COOKIE, verifyAccessToken, type TokenKeys } from '../lib/tokens.js';
+import { UserModel } from '../db/models.js';
 import { ApiError } from './errorHandler.js';
 
 declare global {
@@ -16,13 +17,13 @@ declare global {
 }
 
 /**
- * Reads the access token from its httpOnly cookie and attaches the caller.
- *
- * TODO(phase-3): also check the user is still active and not locked out, and
- * emit an audit entry for every authenticated read of patient data.
+ * Verifies the access token and reloads the account on every request.
+ * This makes account deactivation and role changes effective immediately,
+ * rather than waiting for an already-issued JWT to expire.
  */
-export function requireAuth(keys: TokenKeys, env: Env) {
-  return function auth(req: Request, _res: Response, next: NextFunction): void {
+export function requireAuth(keys: TokenKeys, env: Env): RequestHandler {
+  return (req, _res, next) => {
+    void (async () => {
     const cookies = req.cookies as Record<string, string | undefined> | undefined;
     const token = cookies?.[ACCESS_COOKIE];
     if (!token) {
@@ -30,17 +31,32 @@ export function requireAuth(keys: TokenKeys, env: Env) {
       return;
     }
 
-    verifyAccessToken(token, keys, env)
-      .then((claims) => {
-        req.user = {
-          id: claims.sub,
-          email: claims.email,
-          name: claims.name,
-          role: claims.role,
-        };
-        next();
-      })
-      .catch(() => next(ApiError.unauthorized('Session expired or invalid')));
+    let claims;
+    try {
+      claims = await verifyAccessToken(token, keys, env);
+    } catch {
+      next(ApiError.unauthorized('Session expired or invalid'));
+      return;
+    }
+
+    try {
+      const user = await UserModel.findById(claims.sub).select('email name role isActive').lean();
+      if (!user || !user.isActive) {
+        next(ApiError.unauthorized('Account is inactive or no longer exists'));
+        return;
+      }
+
+      req.user = {
+        id: String(user._id),
+        email: user.email,
+        name: user.name,
+        role: user.role,
+      };
+      next();
+    } catch (error) {
+      next(error);
+    }
+    })().catch(next);
   };
 }
 

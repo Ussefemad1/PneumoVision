@@ -15,30 +15,32 @@ import {
 import { requireAuth } from '../../middleware/auth.js';
 import { ApiError } from '../../middleware/errorHandler.js';
 
-/**
- * Demo authentication: email + password, access token in an httpOnly cookie.
- *
- * TODO(phase-3): TOTP MFA (mandatory for admin), rotating refresh tokens with
- * reuse detection, account lockout after 5 failures, and an audit entry for
- * every auth event. The shapes below are already the ones those will use.
- */
+const DEFAULT_MAX_FAILED_ATTEMPTS = 5;
+const DEFAULT_LOCKOUT_DURATION_MS = 15 * 60_000;
+
+/** Authentication throttling and per-account lockout settings. */
 export interface AuthOptions {
   /** Failed logins allowed per client IP per 15 minutes. */
   failedLoginsPer15Min?: number;
+  /** Consecutive invalid passwords before the account is temporarily locked. */
+  maxFailedAttempts?: number;
+  /** Duration of a per-account lockout. */
+  lockoutDurationMs?: number;
 }
 
 export function authRoutes(
   env: Env,
   keys: TokenKeys,
-  { failedLoginsPer15Min = 10 }: AuthOptions = {},
+  {
+    failedLoginsPer15Min = 10,
+    maxFailedAttempts = DEFAULT_MAX_FAILED_ATTEMPTS,
+    lockoutDurationMs = DEFAULT_LOCKOUT_DURATION_MS,
+  }: AuthOptions = {},
 ): Router {
   const router = Router();
   const auth = requireAuth(keys, env);
 
-  // Brute-force brake in the app itself, on top of nginx's 5 r/min on this
-  // path. Keyed by client IP (`trust proxy 1` makes that nginx's
-  // X-Forwarded-For); successful logins do not count, so a user who signs in
-  // is never locked out by their own earlier typos.
+  // IP-level brake, retained as a separate layer from per-account lockout.
   const loginLimiter = rateLimit({
     windowMs: 15 * 60_000,
     limit: failedLoginsPer15Min,
@@ -61,19 +63,60 @@ export function authRoutes(
     loginLimiter,
     asyncHandler(async (req, res) => {
       const { email, password } = loginRequest.parse(req.body);
-
       const user = await UserModel.findOne({ email: email.toLowerCase() }).select('+passwordHash');
 
-      // Verify even when the user is missing, so a wrong address and a wrong
-      // password take indistinguishable time.
+      // Verify even for unknown, inactive, or locked accounts to reduce timing
+      // differences that could otherwise help enumerate valid email addresses.
       const stored =
         user?.passwordHash ??
         '$argon2id$v=19$m=19456,t=2,p=1$aaaaaaaaaaaaaaaa$aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
       const valid = await verifyPassword(stored, password);
+      const now = new Date();
+      const isLocked = Boolean(user?.lockedUntil && user.lockedUntil > now);
 
-      if (!user || !valid || !user.isActive) {
+      if (!user || !user.isActive || isLocked || !valid) {
+        if (user?.isActive && !isLocked && !valid) {
+          // Expired lockouts start a fresh consecutive-failure window.
+          if (user.lockedUntil && user.lockedUntil <= now) {
+            await UserModel.updateOne(
+              { _id: user._id, lockedUntil: { $lte: now } },
+              { $set: { failedLoginCount: 0, lockedUntil: null } },
+            );
+          }
+
+          // Increment atomically so concurrent failed requests cannot overwrite
+          // each other's counters.
+          const updated = await UserModel.findOneAndUpdate(
+            {
+              _id: user._id,
+              isActive: true,
+              $or: [
+                { lockedUntil: null },
+                { lockedUntil: { $exists: false } },
+                { lockedUntil: { $lte: now } },
+              ],
+            },
+            { $inc: { failedLoginCount: 1 } },
+            { new: true, projection: { failedLoginCount: 1 } },
+          );
+
+          if (updated && updated.failedLoginCount >= maxFailedAttempts) {
+            await UserModel.updateOne(
+              { _id: user._id, lockedUntil: null },
+              { $set: { lockedUntil: new Date(Date.now() + lockoutDurationMs) } },
+            );
+          }
+        }
+
+        // Keep the response generic; do not disclose whether an account exists
+        // or is currently locked.
         throw ApiError.unauthorized('Incorrect email or password');
       }
+
+      await UserModel.updateOne(
+        { _id: user._id },
+        { $set: { failedLoginCount: 0, lockedUntil: null, lastLoginAt: now } },
+      );
 
       const token = await signAccessToken(
         { sub: String(user._id), email: user.email, name: user.name, role: user.role },

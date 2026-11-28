@@ -89,16 +89,15 @@ export const ACCESS_COOKIE = 'pv_access';
 /**
  * Cookie flags. `Secure` is omitted in the demo because it runs over plain
  * http://localhost, where a Secure cookie would simply never be stored.
- * SameSite=Lax rather than Strict so the cookie survives a top-level
- * navigation back into the app.
+ * SameSite=Strict prevents the browser from attaching the session cookie to
+ * cross-site requests. The configured web and API origins are same-site.
  *
- * TODO(phase-10): Secure + SameSite=Strict + a double-submit CSRF token once
- * the stack is behind TLS at Nginx.
+ * A CSRF token is still required as defence in depth before production use.
  */
 export function accessCookieOptions(env: Env, maxAgeMs: number) {
   return {
     httpOnly: true,
-    sameSite: 'lax' as const,
+    sameSite: 'strict' as const,
     secure: !env.DEMO_MODE,
     path: '/',
     maxAge: maxAgeMs,
