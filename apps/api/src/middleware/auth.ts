@@ -22,7 +22,7 @@ declare global {
  * rather than waiting for an already-issued JWT to expire.
  */
 export function requireAuth(keys: TokenKeys, env: Env): RequestHandler {
-  return (req, res, next) => {
+  return (req, _res, next) => {
     void (async () => {
     const cookies = req.cookies as Record<string, string | undefined> | undefined;
     const token = cookies?.[ACCESS_COOKIE];
