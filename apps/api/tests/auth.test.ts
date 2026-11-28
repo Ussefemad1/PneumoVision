@@ -136,22 +136,24 @@ describe('account lockout', () => {
       name: 'Lockout Test',
       role: 'clinician',
     });
-    const lockoutApp = makeApp(100, { maxFailedAttempts: 3, lockoutDurationMs: 100 });
+    const lockoutApp = makeApp(100, { lockoutDurationMs: 2_000 });
     const attempt = (password: string) =>
       request(lockoutApp).post('/api/v1/auth/login').send({ email, password });
 
     expect((await attempt('wrong-1')).status).toBe(401);
     expect((await attempt('wrong-2')).status).toBe(401);
     expect((await attempt('wrong-3')).status).toBe(401);
+    expect((await attempt('wrong-4')).status).toBe(401);
+    expect((await attempt('wrong-5')).status).toBe(401);
 
     let user = await UserModel.findOne({ email });
-    expect(user?.failedLoginCount).toBe(3);
+    expect(user?.failedLoginCount).toBe(5);
     expect(user?.lockedUntil?.getTime()).toBeGreaterThan(Date.now());
 
     // Even the correct password is rejected during the lockout window.
     expect((await attempt(PASSWORD)).status).toBe(401);
 
-    await new Promise((resolve) => setTimeout(resolve, 150));
+    await new Promise((resolve) => setTimeout(resolve, 2_100));
     expect((await attempt(PASSWORD)).status).toBe(200);
 
     user = await UserModel.findOne({ email });
