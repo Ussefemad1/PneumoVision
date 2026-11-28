@@ -140,11 +140,11 @@ describe('account lockout', () => {
     const attempt = (password: string) =>
       request(lockoutApp).post('/api/v1/auth/login').send({ email, password });
 
-    expect((await attempt('wrong-1')).status).toBe(401);
-    expect((await attempt('wrong-2')).status).toBe(401);
-    expect((await attempt('wrong-3')).status).toBe(401);
-    expect((await attempt('wrong-4')).status).toBe(401);
-    expect((await attempt('wrong-5')).status).toBe(401);
+    expect((await attempt('wrong-password-1')).status).toBe(401);
+    expect((await attempt('wrong-password-2')).status).toBe(401);
+    expect((await attempt('wrong-password-3')).status).toBe(401);
+    expect((await attempt('wrong-password-4')).status).toBe(401);
+    expect((await attempt('wrong-password-5')).status).toBe(401);
 
     let user = await UserModel.findOne({ email });
     expect(user?.failedLoginCount).toBe(5);
@@ -174,8 +174,8 @@ describe('account lockout', () => {
     const attempt = (password: string) =>
       request(lockoutApp).post('/api/v1/auth/login').send({ email, password });
 
-    expect((await attempt('wrong-1')).status).toBe(401);
-    expect((await attempt('wrong-2')).status).toBe(401);
+    expect((await attempt('wrong-password-1')).status).toBe(401);
+    expect((await attempt('wrong-password-2')).status).toBe(401);
     expect((await attempt(PASSWORD)).status).toBe(200);
 
     const user = await UserModel.findOne({ email });
