@@ -78,7 +78,7 @@ const login = (email: string, password: string) =>
   request(app).post('/api/v1/auth/login').send({ email, password });
 
 describe('POST /auth/login', () => {
-  it('signs in a valid user and sets an httpOnly cookie', async () => {
+  it('signs in a valid user and sets a strict httpOnly cookie', async () => {
     const res = await login('clinician@pneumovision.local', PASSWORD);
 
     expect(res.status).toBe(200);
@@ -87,6 +87,7 @@ describe('POST /auth/login', () => {
     const cookie = res.headers['set-cookie']?.[0] ?? '';
     expect(cookie).toContain('pv_access=');
     expect(cookie).toContain('HttpOnly');
+    expect(cookie).toContain('SameSite=Strict');
   });
 
   it('gives a wrong password and an unknown email the same response', async () => {
@@ -140,6 +141,21 @@ describe('RBAC', () => {
     const res = await request(app).get('/api/v1/dashboard/ward').set('Cookie', cookie);
     expect(res.status).toBe(200);
     expect(Array.isArray(res.body.data.rows)).toBe(true);
+  });
+
+  it('revokes an existing session as soon as the account is deactivated', async () => {
+    const signedIn = await login('clinician@pneumovision.local', PASSWORD);
+    const cookie = signedIn.headers['set-cookie'];
+    const user = await UserModel.findOne({ email: 'clinician@pneumovision.local' });
+    expect(user).not.toBeNull();
+
+    try {
+      await UserModel.updateOne({ _id: user!._id }, { $set: { isActive: false } });
+      const res = await request(app).get('/api/v1/auth/me').set('Cookie', cookie);
+      expect(res.status).toBe(401);
+    } finally {
+      await UserModel.updateOne({ _id: user!._id }, { $set: { isActive: true } });
+    }
   });
 
   it('rejects a forged cookie', async () => {
