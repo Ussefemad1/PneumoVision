@@ -1,5 +1,5 @@
 import type { CurrentUser, Role } from '@pneumovision/shared';
-import type { NextFunction, Request, Response } from 'express';
+import type { NextFunction, Request, RequestHandler, Response } from 'express';
 
 import type { Env } from '../config/env.js';
 import { ACCESS_COOKIE, verifyAccessToken, type TokenKeys } from '../lib/tokens.js';
@@ -21,8 +21,9 @@ declare global {
  * This makes account deactivation and role changes effective immediately,
  * rather than waiting for an already-issued JWT to expire.
  */
-export function requireAuth(keys: TokenKeys, env: Env) {
-  return async function auth(req: Request, _res: Response, next: NextFunction): Promise<void> {
+export function requireAuth(keys: TokenKeys, env: Env): RequestHandler {
+  return (req, res, next) => {
+    void (async () => {
     const cookies = req.cookies as Record<string, string | undefined> | undefined;
     const token = cookies?.[ACCESS_COOKIE];
     if (!token) {
@@ -55,6 +56,7 @@ export function requireAuth(keys: TokenKeys, env: Env) {
     } catch (error) {
       next(error);
     }
+    })().catch(next);
   };
 }
 
