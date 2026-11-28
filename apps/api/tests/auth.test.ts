@@ -10,7 +10,7 @@ import { UserModel } from '../src/db/models.js';
 import { hashPassword } from '../src/lib/password.js';
 import { createLogger } from '../src/lib/logger.js';
 import { loadKeys } from '../src/lib/tokens.js';
-import { authRoutes } from '../src/modules/auth/routes.js';
+import { authRoutes, type AuthOptions } from '../src/modules/auth/routes.js';
 import { dashboardRoutes } from '../src/modules/dashboard/routes.js';
 import { requireAuth } from '../src/middleware/auth.js';
 import { clearCollections, startMemoryMongo, stopMemoryMongo } from './helpers/mongo.js';
@@ -30,7 +30,10 @@ function testKeys() {
 
 const PASSWORD = 'correct-horse-battery';
 let app: ReturnType<typeof createApp>;
-let makeApp: (failedLoginsPer15Min?: number) => ReturnType<typeof createApp>;
+let makeApp: (
+  failedLoginsPer15Min?: number,
+  options?: Omit<AuthOptions, 'failedLoginsPer15Min'>,
+) => ReturnType<typeof createApp>;
 
 beforeAll(async () => {
   await startMemoryMongo();
@@ -52,9 +55,9 @@ beforeAll(async () => {
   const logger = createLogger({ level: 'silent', isProduction: true });
   const keys = loadKeys(env);
 
-  makeApp = (failedLoginsPer15Min?: number) => {
+  makeApp = (failedLoginsPer15Min?: number, options = {}) => {
     const apiRouter = Router();
-    apiRouter.use('/auth', authRoutes(env, keys, { failedLoginsPer15Min }));
+    apiRouter.use('/auth', authRoutes(env, keys, { failedLoginsPer15Min, ...options }));
     apiRouter.use(requireAuth(keys, env));
     apiRouter.use(dashboardRoutes());
     return createApp({ env, logger, apiRouter });
@@ -96,7 +99,6 @@ describe('POST /auth/login', () => {
 
     expect(wrongPassword.status).toBe(401);
     expect(unknownEmail.status).toBe(401);
-    // Identical wording, so the response cannot be used to enumerate accounts.
     expect(wrongPassword.body.error.message).toBe(unknownEmail.body.error.message);
     expect(wrongPassword.body.error.code).toBe(unknownEmail.body.error.code);
   });
@@ -115,15 +117,68 @@ describe('login rate limit', () => {
         .post('/api/v1/auth/login')
         .send({ email: 'clinician@pneumovision.local', password });
 
-    // Successful logins are not counted.
     for (let i = 0; i < 3; i += 1) expect((await attempt(PASSWORD)).status).toBe(200);
     expect((await attempt('wrong-password-1')).status).toBe(401);
     expect((await attempt('wrong-password-2')).status).toBe(401);
     const blocked = await attempt('wrong-password-3');
     expect(blocked.status).toBe(429);
     expect(blocked.body.error.code).toBe('RATE_LIMITED');
-    // Even the right password waits out the window once the client is blocked.
     expect((await attempt(PASSWORD)).status).toBe(429);
+  });
+});
+
+describe('account lockout', () => {
+  it('locks after consecutive failures, expires, and resets after successful login', async () => {
+    const email = 'lockout@pneumovision.local';
+    await UserModel.create({
+      email,
+      passwordHash: await hashPassword(PASSWORD),
+      name: 'Lockout Test',
+      role: 'clinician',
+    });
+    const lockoutApp = makeApp(100, { maxFailedAttempts: 3, lockoutDurationMs: 100 });
+    const attempt = (password: string) =>
+      request(lockoutApp).post('/api/v1/auth/login').send({ email, password });
+
+    expect((await attempt('wrong-1')).status).toBe(401);
+    expect((await attempt('wrong-2')).status).toBe(401);
+    expect((await attempt('wrong-3')).status).toBe(401);
+
+    let user = await UserModel.findOne({ email });
+    expect(user?.failedLoginCount).toBe(3);
+    expect(user?.lockedUntil?.getTime()).toBeGreaterThan(Date.now());
+
+    // Even the correct password is rejected during the lockout window.
+    expect((await attempt(PASSWORD)).status).toBe(401);
+
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect((await attempt(PASSWORD)).status).toBe(200);
+
+    user = await UserModel.findOne({ email });
+    expect(user?.failedLoginCount).toBe(0);
+    expect(user?.lockedUntil).toBeNull();
+    expect(user?.lastLoginAt).toBeInstanceOf(Date);
+  });
+
+  it('clears earlier failures after a successful login', async () => {
+    const email = 'reset-lockout@pneumovision.local';
+    await UserModel.create({
+      email,
+      passwordHash: await hashPassword(PASSWORD),
+      name: 'Reset Test',
+      role: 'clinician',
+    });
+    const lockoutApp = makeApp(100);
+    const attempt = (password: string) =>
+      request(lockoutApp).post('/api/v1/auth/login').send({ email, password });
+
+    expect((await attempt('wrong-1')).status).toBe(401);
+    expect((await attempt('wrong-2')).status).toBe(401);
+    expect((await attempt(PASSWORD)).status).toBe(200);
+
+    const user = await UserModel.findOne({ email });
+    expect(user?.failedLoginCount).toBe(0);
+    expect(user?.lockedUntil).toBeNull();
   });
 });
 
