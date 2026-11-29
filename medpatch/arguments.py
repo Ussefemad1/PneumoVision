@@ -52,6 +52,10 @@ def args_parser():
     parser.add_argument('--load_model_2', type=str, default=None, help='state dir path')
     parser.add_argument('--load_model_3', type=str, default=None, help='state dir path')
     parser.add_argument('--cxr_encoder', type=str, default=None, help='state dir path')
+    # How many of RAD-DINO's 12 transformer blocks are trainable; the rest stay
+    # frozen. 0 freezes the whole backbone. Ignored by every other encoder.
+    parser.add_argument('--raddino_unfreeze', type=int, default=4,
+                        help='trainable blocks at the top of the RAD-DINO backbone')
     parser.add_argument('--ehr_encoder', type=str, default=None, help='state dir path')
     parser.add_argument('--text_encoder', type=str, default=None, help='state dir path')
     # Read by models/text_models.py (Text_encoder) for BOTH the BertModel and its

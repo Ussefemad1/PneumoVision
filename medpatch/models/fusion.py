@@ -82,6 +82,21 @@ def cxr_pool(feats, use_cls_token):
         return feats[:, 0, :]
     return feats.mean(dim=1)
 
+def cxr_max_seq_len(cxr_model, default=578):
+    """Length to size a per-CXR-token parameter to, CLS included.
+
+    The fusion heads used to hardcode 578, which is the paper's ViT-Small at
+    384 px (24^2 + 1 CLS = 577) plus one. That silently truncates or crashes
+    for any backbone with a different patch size: RAD-DINO is ViT-B/14, so at
+    the same resolution it returns 730 tokens, not 577.
+
+    Encoders now publish `n_tokens`; the default keeps the original behaviour
+    for a torchvision backbone, which has no token dimension at all.
+    """
+    n = getattr(cxr_model, 'n_tokens', None)
+    return n + 1 if n else default
+
+
 def cxr_projection_dims(cxr_model, args):
     """(d_in, d_out, source) for Round 3's cxr_high_proj / cxr_low_proj.
 
@@ -1087,7 +1102,7 @@ class TempCUnimodalCXR(nn.Module):
 
         self.cxr_classifier = Classifier(self.cxr_model.feats_dim, self.args)
         self.cxr_confidence_predictor = ConfidencePredictor(self.args, self.cxr_model.full_feats_dim)
-        self.max_seq_len = 578
+        self.max_seq_len = cxr_max_seq_len(self.cxr_model)
         self.num_classes = args.num_classes
         
         # Freeze everything
@@ -1263,7 +1278,8 @@ class CMSMAFusion(nn.Module):
             
             self.cxr_high_proj = nn.Linear(d_in, d_out)
             self.cxr_low_proj  = nn.Linear(d_in, d_out)
-            self.cxr_temperature = nn.Parameter(torch.ones(578)) if args.task == 'in-hospital-mortality' else nn.Parameter(torch.ones(578, args.num_classes))
+            _cxr_len = cxr_max_seq_len(self.cxr_model)
+            self.cxr_temperature = nn.Parameter(torch.ones(_cxr_len)) if args.task == 'in-hospital-mortality' else nn.Parameter(torch.ones(_cxr_len, args.num_classes))
 
                 
         if 'RR' in self.modalities:
@@ -2442,7 +2458,8 @@ class EMSMAFusion(nn.Module):
             
             self.cxr_high_proj = nn.Linear(d_in, d_out)
             self.cxr_low_proj  = nn.Linear(d_in, d_out)
-            self.cxr_temperature = nn.Parameter(torch.ones(578)) if args.task == 'in-hospital-mortality' else nn.Parameter(torch.ones(578, args.num_classes))
+            _cxr_len = cxr_max_seq_len(self.cxr_model)
+            self.cxr_temperature = nn.Parameter(torch.ones(_cxr_len)) if args.task == 'in-hospital-mortality' else nn.Parameter(torch.ones(_cxr_len, args.num_classes))
 
                 
         if 'RR' in self.modalities:

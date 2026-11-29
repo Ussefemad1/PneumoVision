@@ -106,6 +106,11 @@ class CXRTransformer(nn.Module):
         # Patch tokens have the same width as the pooled feature. See
         # docs/model_track_notes.md, "c-unimodal_cxr".
         self.full_feats_dim = self.feats_dim
+        # Length of the sequence this encoder returns, CLS included. The fusion
+        # heads size their per-token temperature from it instead of assuming the
+        # paper's 577 (see cxr_max_seq_len in fusion.py), so a backbone with a
+        # different patch size can be swapped in.
+        self.n_tokens = (image_size // patch_size) ** 2 + 1
 
         image_height, image_width = pair(image_size)
         patch_height, patch_width = pair(patch_size)
@@ -138,3 +143,65 @@ class CXRTransformer(nn.Module):
 
         cls = self.to_latent(v_cxr[:, 0])
         return v_cxr, cls
+
+class RadDinoEncoder(nn.Module):
+    """microsoft/rad-dino, exposing the interface CXRTransformer does.
+
+    A drop-in alternative to the paper's ImageNet ViT, selected with
+    `--cxr_encoder rad-dino`. RAD-DINO is a DINOv2 ViT-B/14 pretrained on chest
+    radiographs; at 384 px it returns 730 tokens (384/14 = 27, 27^2 + 1 CLS) of
+    width 768, against the ViT's 577 of width 384.
+
+    Most of the backbone stays frozen. 86.6M trainable parameters against the
+    ~5k paired radiographs in these cohorts overfits badly -- the same failure
+    the augmentation and learning-rate experiments exposed on a model a quarter
+    the size -- so only the last `unfreeze_last` of 12 blocks, plus the final
+    norm, are trained.
+
+    Lives here rather than in a Colab patch because Rounds 2 and 3 have to
+    rebuild this encoder from a clean clone to load a checkpoint trained with it.
+
+    Caveat for anything reported from it: RAD-DINO was pretrained on MIMIC-CXR's
+    official training split, which very likely contains these test patients, so
+    a score from it is an upper bound rather than a clean measurement.
+    """
+
+    HF_NAME = 'microsoft/rad-dino'
+
+    def __init__(self, image_size=384, unfreeze_last=4):
+        super().__init__()
+        from transformers import AutoModel
+
+        self.backbone = AutoModel.from_pretrained(self.HF_NAME)
+        self.feats_dim = self.backbone.config.hidden_size
+        self.full_feats_dim = self.feats_dim
+
+        # DINOv2 embeds patches with a stride-`patch` convolution, so the grid
+        # is a floor division and the input need not be an exact multiple.
+        # 384 is not: 384 = 27*14 + 6, so a 6-pixel strip at the right and
+        # bottom edges falls outside the last patch and is not seen. 384 is
+        # kept anyway because it is the resolution the ViT-Small baseline uses,
+        # and an encoder comparison is only clean if both read the same input.
+        # 392 (28*14) would be the exact size for this backbone; worth trying.
+        patch = self.backbone.config.patch_size
+        grid = image_size // patch
+        self.n_tokens = grid * grid + 1
+        self.cropped_px = image_size - grid * patch
+
+        blocks = self.backbone.encoder.layer
+        self.n_blocks = len(blocks)
+        self.unfrozen = max(0, min(unfreeze_last, self.n_blocks))
+
+        for p in self.backbone.parameters():
+            p.requires_grad = False
+        for blk in blocks[self.n_blocks - self.unfrozen:]:
+            for p in blk.parameters():
+                p.requires_grad = True
+        # The final norm is always trained: it is tiny, and leaving it frozen
+        # holds the output distribution at the pretraining one.
+        for p in self.backbone.layernorm.parameters():
+            p.requires_grad = True
+
+    def forward(self, img):
+        v_cxr = self.backbone(pixel_values=img).last_hidden_state
+        return v_cxr, v_cxr[:, 0]

@@ -81,9 +81,34 @@ def CXR_encoder(args, device='cpu'):
     correctly.
     """
     import timm
-    from .cxr_encoder import CXRTransformer
+    from .cxr_encoder import CXRTransformer, RadDinoEncoder
 
     name = getattr(args, 'cxr_encoder', None)
+
+    # A radiograph-pretrained backbone. Not a timm name, so without this branch
+    # it would fall through to the torchvision fallback below and silently build
+    # a DenseNet -- the same shape as defect 6. On the pneumonia-48h task it
+    # beats the paper's ImageNet ViT by +0.050 AUROC frozen (paired bootstrap
+    # 95% CI +0.017..+0.081, p = 0.004) and reaches 0.747 fine-tuned with
+    # --use_cls_token mean, against 0.703 for the ViT. Treat those as an upper
+    # bound: see the contamination note in RadDinoEncoder's docstring.
+    if name in ('rad-dino', 'rad_dino', RadDinoEncoder.HF_NAME):
+        image_size = getattr(args, 'image_size', 384)
+        model = RadDinoEncoder(
+            image_size=image_size,
+            unfreeze_last=getattr(args, 'raddino_unfreeze', 4),
+        ).to(device)
+        trainable = sum(p.numel() for p in model.parameters() if p.requires_grad)
+        total = sum(p.numel() for p in model.parameters())
+        return _describe(
+            model, RadDinoEncoder.HF_NAME,
+            extra=(f"trainable      : {trainable/1e6:.1f}M of {total/1e6:.1f}M "
+                   f"(last {model.unfrozen} of {model.n_blocks} blocks + final norm)\n"
+                   f"  tokens/image   : {model.n_tokens} "
+                   f"({image_size}/{model.backbone.config.patch_size} = "
+                   f"{image_size // model.backbone.config.patch_size}, "
+                   f"that squared + 1 CLS)")
+        )
 
     # CXRTransformer.forward does `b, n, _ = x.shape`, so it requires a model
     # whose forward_features returns a 3-D token sequence. timm.is_model() alone

@@ -116,8 +116,20 @@ Train into a fresh --save_dir (e.g. .../pneumonia48h-lrsplit) so the baseline
 and the PATCH 1 run are both kept.
 
 ----------------------------------------------------------------------------
-PATCH 4 -- fine-tune RAD-DINO as the CXR encoder
+PATCH 4 -- fine-tune RAD-DINO as the CXR encoder   [SUPERSEDED -- DO NOT APPLY]
 ----------------------------------------------------------------------------
+
+RAD-DINO is now part of the model code: `RadDinoEncoder` in
+medpatch/models/cxr_encoder.py, selected by `--cxr_encoder rad-dino`, with
+`--raddino_unfreeze` (default 4) replacing the RADDINO_UNFREEZE env var.
+The fusion heads no longer hardcode 578 either -- `cxr_max_seq_len()` reads
+`n_tokens` off the encoder, so Rounds 2 and 3 size their per-token temperature
+to 731 for RAD-DINO and 578 for the ViT without being told.
+
+Applying this patch on top of current main will fail its own assertion, because
+the branch it inserts is already there. It is kept only as a record of how the
+encoder was introduced. The text below describes the original patch.
+
 
 The frozen probe (scripts/frozen_probe.py) established that a chest-radiograph
 encoder beats the paper's ImageNet ViT by +0.050 AUROC on pneumonia-48h
