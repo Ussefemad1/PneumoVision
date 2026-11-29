@@ -173,6 +173,8 @@ class Trainer():
         bit-identical to its parent file. Anything else raises.
         See docs/model_track_notes.md, "Round 3: F2".
         """
+        if args.task == 'pneumonia-48h' and (args.load_dn or 'DN' in args.modalities):
+            raise SystemExit('[F2] discharge notes (DN) are outside the first 48-hour prediction window and are not used for pneumonia-48h.')
         if args.task == 'in-hospital-mortality' and (args.load_dn or 'DN' in args.modalities):
             raise SystemExit('[F2] discharge notes (DN) are never used for in-hospital '
                              'mortality: they leak the outcome.')

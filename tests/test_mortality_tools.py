@@ -282,7 +282,7 @@ def test_confidence_logits_handles_one_class(shape, expected):
 
 
 def test_scoring_targets_and_label_shapes():
-    assert TARGET_CLASS == {"phenotyping": 21, MORT: 0}
+    assert TARGET_CLASS == {"phenotyping": 21, "pneumonia-48h": 21, MORT: 0}
     assert tuple(_as_2d([0, 1, 1]).shape) == (3, 1)
     assert tuple(_as_2d([[0] * 25, [1] * 25]).shape) == (2, 25)
 

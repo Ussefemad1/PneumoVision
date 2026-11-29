@@ -1,0 +1,42 @@
+name: pneumonia48h-tests
+
+on:
+  pull_request:
+    paths:
+      - 'medpatch/**'
+      - 'tools/pv/**'
+      - 'tools/synthetic/**'
+      - 'scripts/make_pneumonia48h.py'
+      - 'tests/**'
+      - '.github/workflows/pneumonia48h-tests.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'medpatch/**'
+      - 'tools/pv/**'
+      - 'tools/synthetic/**'
+      - 'scripts/make_pneumonia48h.py'
+      - 'tests/**'
+      - '.github/workflows/pneumonia48h-tests.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  task-plumbing:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+      - name: Install CPU PyTorch and project test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install --index-url https://download.pytorch.org/whl/cpu torch==2.4.1 torchvision==0.19.1
+          pip install -r requirements.txt
+      - name: Pneumonia-48h, Round 3 planner and mortality regression tests
+        run: |
+          python -m pytest -q tests/test_pneumonia48h_tools.py tests/test_round3_tools.py tests/test_mortality_tools.py

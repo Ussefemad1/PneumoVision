@@ -39,6 +39,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import shutil
 import sys
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -534,6 +535,7 @@ def fit_normalizer(
 # ── In-hospital mortality ────────────────────────────────────────────────────
 
 MORTALITY_TASK = "in-hospital-mortality"
+PNEUMONIA48_TASK = "pneumonia-48h"
 MORTALITY_WINDOW_HOURS = 48.0
 NOTE_COLUMNS = [
     "note_id",
@@ -730,6 +732,86 @@ def generate_mortality(out: Path, preset_name: str, seed: int = 0) -> dict:
     return summary
 
 
+
+def generate_pneumonia48h(out: Path, preset_name: str, seed: int = 0) -> dict:
+    """Synthetic 25-label cohort with every modality restricted to the first 48h.
+
+    The base phenotype generator supplies the 25 labels and synthetic metadata.
+    This task then gets its own EHR directory, listfiles, truncated time series,
+    IHM-style normalizer and header-only discharge file. It never changes the
+    in-hospital-mortality task or its generated files.
+    """
+    summary = generate(out, preset_name, seed)
+    ehr = out / "ehr"
+    source = ehr / "phenotyping"
+    target = ehr / PNEUMONIA48_TASK
+    if target.exists():
+        shutil.rmtree(target)
+    (target / "train").mkdir(parents=True)
+    (target / "test").mkdir(parents=True)
+
+    train_rows = []
+    split_sizes = {}
+    pneumonia_positive = 0
+    total = 0
+    for split in ("train", "val", "test"):
+        source_list = pd.read_csv(source / f"{split}_listfile.csv")
+        target_rows = []
+        source_sub = "test" if split == "test" else "train"
+        target_sub = source_sub
+        for _, row in source_list.iterrows():
+            if float(row["period_length"]) < MORTALITY_WINDOW_HOURS:
+                continue
+            stay_file = str(row["stay"])
+            source_ts = source / source_sub / stay_file
+            if not source_ts.is_file():
+                continue
+            # Preserve categorical channels exactly as written (e.g. "15", not "15.0");
+            # pandas numeric inference would make the MedPatch discretizer reject them.
+            raw = pd.read_csv(source_ts, dtype=str).fillna("")
+            hour_col = "Hours" if "Hours" in raw.columns else raw.columns[0]
+            hours = pd.to_numeric(raw[hour_col], errors="coerce")
+            windowed = raw.loc[(hours > -1e-6) & (hours < MORTALITY_WINDOW_HOURS + 1e-6)]
+            if windowed.empty:
+                continue
+            windowed.to_csv(target / target_sub / stay_file, index=False)
+            labels = [row[c] for c in source_list.columns[3:]]
+            values = [stay_file, MORTALITY_WINDOW_HOURS, int(row["stay_id"]), *labels]
+            target_rows.append(values)
+            if split == "train":
+                train_rows.append(values)
+            pneumonia_positive += int(labels[PNEUMONIA])
+            total += 1
+        pd.DataFrame(target_rows, columns=source_list.columns).to_csv(
+            target / f"{split}_listfile.csv", index=False
+        )
+        split_sizes[split] = len(target_rows)
+
+    if not train_rows:
+        raise RuntimeError("pneumonia-48h synthetic generator produced no training stays")
+    normalizer_path = fit_normalizer(
+        ehr,
+        train_rows,
+        task_dir=PNEUMONIA48_TASK,
+        file_name="ihm_ts1.0.virtual.normalizer",
+        end=MORTALITY_WINDOW_HOURS,
+    )
+    pd.DataFrame(columns=NOTE_COLUMNS).to_csv(out / "notes" / "discharge.csv", index=False)
+
+    summary.update({
+        "stays": total,
+        "task": PNEUMONIA48_TASK,
+        "window_hours": MORTALITY_WINDOW_HOURS,
+        "split_sizes": split_sizes,
+        "pneumonia_prevalence": round(pneumonia_positive / total, 3) if total else None,
+        "discharge_notes": "none (outside the first 48-hour prediction window)",
+        "normalizer": str(normalizer_path.relative_to(out)),
+    })
+    (out / "README.md").write_text(readme(summary), encoding="utf-8")
+    (out / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    return summary
+
+
 def make_round3_variant(out: Path, task: str = "phenotyping", seed: int = 0) -> dict:
     """Turn a freshly generated folder into the Round 3 smoke set (--data_pairs partial).
 
@@ -744,7 +826,8 @@ def make_round3_variant(out: Path, task: str = "phenotyping", seed: int = 0) -> 
     """
     rng = np.random.default_rng(seed + 7_919)
     notes, cxr = out / "notes", out / "cxr"
-    task_dir = MORTALITY_TASK if task != "phenotyping" else "phenotyping"
+    task_dir = {"phenotyping": "phenotyping", "mortality": MORTALITY_TASK,
+                MORTALITY_TASK: MORTALITY_TASK, PNEUMONIA48_TASK: PNEUMONIA48_TASK}[task]
     stays = pd.read_csv(out / "ehr" / "root" / "all_stays.csv")
     hadm = stays["hadm_id"].to_numpy()
     shuffled = rng.permutation(hadm)
@@ -771,7 +854,7 @@ def make_round3_variant(out: Path, task: str = "phenotyping", seed: int = 0) -> 
     variant = {
         "round3_variant": True,
         "stays_without_rr": len(no_rr),
-        "stays_without_dn": len(no_dn) if task == "phenotyping" else "n/a (mortality)",
+        "stays_without_dn": len(no_dn) if task == "phenotyping" else "n/a (no DN reader)",
         "discharge_notes_dropped": dropped_dn,
         "val_images_missing_on_disk": len(removed),
         "listfile_dir": task_dir,
@@ -805,9 +888,9 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument(
         "--task",
-        choices=("phenotyping", "mortality"),
+        choices=("phenotyping", "mortality", "pneumonia-48h"),
         default="phenotyping",
-        help="phenotyping (default) or in-hospital mortality (EHR, CXR, RR; no discharge notes)",
+        help="phenotyping, mortality, or pneumonia-48h (25 labels in the first 48 hours; no DN)",
     )
     parser.add_argument(
         "--round3",
@@ -821,10 +904,12 @@ def main(argv: list[str] | None = None) -> None:
         help="Output folder (default data/virtual/<preset>, or <preset>-mortality)",
     )
     args = parser.parse_args(argv)
-    suffix = "-mortality" if args.task == "mortality" else ""
+    suffix = {"phenotyping": "", "mortality": "-mortality",
+              "pneumonia-48h": "-pneumonia-48h"}[args.task]
     r3 = "-r3" if args.round3 else ""
     out = args.out or REPO_ROOT / "data" / "virtual" / f"{args.preset}{r3}{suffix}"
-    build = generate_mortality if args.task == "mortality" else generate
+    build = {"phenotyping": generate, "mortality": generate_mortality,
+             "pneumonia-48h": generate_pneumonia48h}[args.task]
     summary = build(out, args.preset, args.seed)
     if args.round3:
         summary = make_round3_variant(out, args.task, args.seed)

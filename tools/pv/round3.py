@@ -3,6 +3,7 @@
     python -m tools.pv.run r3 --task phenotyping --data real {DATA} --dry-run
     python -m tools.pv.run r3 --task phenotyping --data real {DATA}                  # all steps
     python -m tools.pv.run r3 --task mortality   --data real {DATA} --step cache      # one step
+    python -m tools.pv.run r3 --task pneumonia-48h --data real {DATA} --step cache   # 25 labels, 48h
     python -m tools.pv.run r3 --task mortality   --data real {DATA} \
         --run-id r3-fusion-001 --record-only
 
@@ -81,8 +82,8 @@ from tools.pv.paper_scripts import (  # noqa: E402
 
 STAGE, READER = "r3", "fusion"
 THRESHOLD = "0.75"
-TARGET = {"phenotyping": 21, "in-hospital-mortality": 0}
-TARGET_NAME = {"phenotyping": "pneumonia", "in-hospital-mortality": "mortality"}
+TARGET = {"phenotyping": 21, "pneumonia-48h": 21, "in-hospital-mortality": 0}
+TARGET_NAME = {"phenotyping": "pneumonia", "pneumonia-48h": "pneumonia", "in-hospital-mortality": "mortality"}
 #: Virtual smoke settings (real runs use the paper's: 100 epochs, batch 16).
 VIRTUAL_DEFAULTS = {"epochs": 3, "batch_size": 7, "bootstrap_iters": 20}
 STEPS = ("cache", "equivalence", "train", "record")
@@ -120,6 +121,10 @@ def parent_rows(args, task: str) -> dict[str, dict[str, str]]:
             if row["reader"] in rows:
                 raise manifest.ManifestError(f"two --parents for reader {row['reader']}")
             rows[row["reader"]] = row
+        if "dn" in rows and task == "pneumonia-48h":
+            raise manifest.ManifestError(
+                "dn is not a pneumonia-48h parent: discharge notes are outside the first 48-hour window"
+            )
         if "dn" in rows and task == "in-hospital-mortality":
             raise manifest.ManifestError(
                 "dn is never a mortality parent: discharge notes leak the outcome"
@@ -134,7 +139,8 @@ def parent_rows(args, task: str) -> dict[str, dict[str, str]]:
 def data_root(args, task: str) -> Path:
     if args.data_root:
         return Path(args.data_root)
-    suffix = "" if task == "phenotyping" else "-mortality"
+    suffix = {"phenotyping": "", "pneumonia-48h": "-pneumonia-48h",
+              "in-hospital-mortality": "-mortality"}[task]
     return REPO_ROOT / "data" / "virtual" / f"{args.preset}-r3{suffix}"
 
 
@@ -144,7 +150,7 @@ def data_dirs(args, task: str) -> dict[str, str]:
     if args.data == "virtual":
         root = data_root(args, task).resolve()
         if not (root / "README.md").is_file():
-            flag = "" if task == "phenotyping" else " --task mortality"
+            flag = "" if task == "phenotyping" else f" --task {'mortality' if task == 'in-hospital-mortality' else task}"
             raise SystemExit(
                 f"No virtual Round 3 dataset at {root}. Generate it with:\n"
                 f"  python -m tools.synthetic.make_virtual_dataset --preset {args.preset}"
@@ -170,6 +176,10 @@ def data_dirs(args, task: str) -> dict[str, str]:
     }
     if args.normalizer_state:
         dirs["--normalizer_state"] = args.normalizer_state
+    elif task == "pneumonia-48h":
+        dirs["--normalizer_state"] = str(
+            MEDPATCH / "normalizers" / "ihm_ts1.0.input_str_previous.start_time_zero.normalizer"
+        )
     return dirs
 
 
@@ -227,7 +237,13 @@ def plan(args) -> dict:
     }
     if task == "in-hospital-mortality":
         del overrides["--dn_confidence_threshold"]  # no DN reader for mortality
+    elif task == "pneumonia-48h":
+        del overrides["--dn_confidence_threshold"]
+        overrides.update({"--task": task, "--labels_set": "pheno", "--num_classes": "25",
+                          "--modalities": "EHR-CXR-RR"})
     deviations = [
+        ("F5: pneumonia-48h 25-class EHR confidence uses the temperature-scaled logits "
+         "(released code: unscaled)") if task == "pneumonia-48h" else
         "F5: phenotyping EHR confidence uses the temperature-scaled logits "
         "(released code: unscaled)",
     ]
@@ -956,7 +972,9 @@ def notes(run: dict) -> list[str]:
         out.append(f"cached vs live: max abs diff late {late:.1e} "
                    f"({e['stays']} val stays)")  # fmt: skip
     out += run["deviations"]
-    if task == "in-hospital-mortality":
+    if task == "pneumonia-48h":
+        out.append("no discharge notes (outside the first 48-hour prediction window)")
+    elif task == "in-hospital-mortality":
         out.append("no discharge notes (they leak the outcome)")
     return out
 

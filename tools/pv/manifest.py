@@ -48,6 +48,7 @@ STAGES = ("r1", "r2", "r2b", "r3")
 #: r2b (calibration) loads the r2 reader + confidence head and adds temperatures.
 PARENT_STAGE = {"r2": "r1", "r2b": "r2"}
 DATA_KINDS = ("virtual", "real")
+TASKS = ("phenotyping", "pneumonia-48h", "in-hospital-mortality")
 
 #: Rows written before tasks were tracked are phenotyping (the only task then).
 DEFAULT_TASK = "phenotyping"
@@ -141,6 +142,9 @@ def append_row(row: dict[str, object], path: Path | None = None) -> dict[str, st
         raise ValueError(f"stage must be one of {STAGES}")
     if row.get("data") not in DATA_KINDS:
         raise ValueError(f"data must be one of {DATA_KINDS}")
+    task = row.get("task") or DEFAULT_TASK
+    if task not in TASKS:
+        raise ValueError(f"task must be one of {TASKS}")
     full = {c: "" if row.get(c) is None else str(row.get(c)) for c in COLUMNS}
     full["date"] = full["date"] or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     path.parent.mkdir(parents=True, exist_ok=True)
