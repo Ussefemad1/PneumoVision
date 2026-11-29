@@ -88,7 +88,6 @@ PAPER_DEFAULTS = {"--bootstrap_iters": "1000"}
 #: The normalizer the virtual dataset generator fits on its own train split.
 VIRTUAL_NORMALIZER = {
     "phenotyping": "ph_ts1.0.virtual.normalizer",
-    "pneumonia-48h": "ihm_ts1.0.virtual.normalizer",
     "in-hospital-mortality": "ihm_ts1.0.virtual.normalizer",
 }
 
@@ -101,9 +100,7 @@ def virtual_root(args) -> Path:
     """data/virtual/<preset> (phenotyping) or data/virtual/<preset>-mortality."""
     if args.data_root:
         return Path(args.data_root)
-    task = task_of(args)
-    suffix = {"phenotyping": "", "pneumonia-48h": "-pneumonia-48h",
-              "in-hospital-mortality": "-mortality"}[task]
+    suffix = "" if task_of(args) == DEFAULT_TASK else "-mortality"
     return REPO_ROOT / "data" / "virtual" / f"{args.preset}{suffix}"
 
 
@@ -112,7 +109,7 @@ def data_dirs(args) -> dict[str, str]:
     if args.data == "virtual":
         root = virtual_root(args).resolve()
         if not (root / "README.md").is_file():
-            task_flag = "" if task == DEFAULT_TASK else f" --task {'mortality' if task == 'in-hospital-mortality' else task}"
+            task_flag = "" if task == DEFAULT_TASK else " --task mortality"
             raise SystemExit(
                 f"No virtual dataset at {root}. Generate it with:\n"
                 f"  python -m tools.synthetic.make_virtual_dataset --preset {args.preset}"
@@ -141,10 +138,6 @@ def data_dirs(args) -> dict[str, str]:
     # normalizer_state None used. See docs/REAL_RUNS.md, "EHR normalizer".
     if getattr(args, "normalizer_state", None):
         dirs["--normalizer_state"] = args.normalizer_state
-    elif task == "pneumonia-48h":
-        dirs["--normalizer_state"] = str(
-            MEDPATCH / "normalizers" / "ihm_ts1.0.input_str_previous.start_time_zero.normalizer"
-        )
     return dirs
 
 
@@ -235,9 +228,6 @@ def plan(args) -> dict:
             parent, reader, args.data, expected_stage=parent_stage, task=task
         )
         overrides[LOAD_FLAG[reader]] = str(parent_file)
-
-    if task == "pneumonia-48h":
-        overrides.update({"--task": task, "--labels_set": "pheno", "--num_classes": "25"})
 
     bert_model_name = resolve_bert_model_name(
         reader, getattr(args, "bert_model_name", None), parent
@@ -560,8 +550,8 @@ def build_parser() -> argparse.ArgumentParser:
         "--task",
         choices=sorted(TASK_ALIASES),
         default=DEFAULT_TASK,
-        help="phenotyping (default), pneumonia-48h (25 labels, 48h window), or mortality "
-        "(= in-hospital-mortality; readers ehr, cxr, rr; DN is refused)",
+        help="phenotyping (default) or mortality (= in-hospital-mortality; readers ehr, cxr, "
+        "rr -- dn is refused: discharge notes leak the outcome)",
     )
     p.add_argument("--data", choices=manifest.DATA_KINDS, required=True)
     p.add_argument(

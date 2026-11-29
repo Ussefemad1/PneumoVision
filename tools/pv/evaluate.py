@@ -34,7 +34,7 @@ from .medpatch_bridge import build_loaders, build_trainer, parse_args
 
 PNEUMONIA = 21
 #: The class each task's AUROC/AUPRC is reported for.
-TARGET_CLASS = {"phenotyping": PNEUMONIA, "pneumonia-48h": PNEUMONIA, "in-hospital-mortality": 0}
+TARGET_CLASS = {"phenotyping": PNEUMONIA, "in-hospital-mortality": 0}
 
 
 def _as_2d(labels) -> torch.Tensor:

@@ -25,16 +25,15 @@ READERS = ("ehr", "cxr", "rr", "dn")
 #: name accepted on the command line.
 TASK_ALIASES = {
     "phenotyping": "phenotyping",
-    "pneumonia-48h": "pneumonia-48h",
     "mortality": "in-hospital-mortality",
     "in-hospital-mortality": "in-hospital-mortality",
 }
-TASKS = ("phenotyping", "pneumonia-48h", "in-hospital-mortality")
+TASKS = ("phenotyping", "in-hospital-mortality")
 DEFAULT_TASK = "phenotyping"
 #: medpatch/scripts/<folder> holding each task's paper scripts.
-SCRIPT_DIR = {"phenotyping": "phenotyping", "pneumonia-48h": "phenotyping", "in-hospital-mortality": "mortality"}
+SCRIPT_DIR = {"phenotyping": "phenotyping", "in-hospital-mortality": "mortality"}
 #: Readers each task trains. Mortality has no DN reader (see refuse_reader).
-READERS_FOR_TASK = {"phenotyping": READERS, "pneumonia-48h": ("ehr", "cxr", "rr"), "in-hospital-mortality": ("ehr", "cxr", "rr")}
+READERS_FOR_TASK = {"phenotyping": READERS, "in-hospital-mortality": ("ehr", "cxr", "rr")}
 
 DN_LEAKS_OUTCOME = (
     "DN (discharge notes) is not a mortality reader: discharge notes leak the outcome "
@@ -53,8 +52,6 @@ def canonical_task(task: str | None) -> str:
 def refuse_reader(reader: str, task: str) -> None:
     """Raise ValueError if ``reader`` is not trained for ``task``."""
     task = canonical_task(task)
-    if reader == "dn" and task == "pneumonia-48h":
-        raise ValueError("DN (discharge notes) are outside the first 48-hour prediction window and are not used for pneumonia-48h; discharge notes leak the outcome.")
     if reader == "dn" and task == "in-hospital-mortality":
         raise ValueError(DN_LEAKS_OUTCOME)
     if reader not in READERS_FOR_TASK[task]:
@@ -189,5 +186,4 @@ def round3_argv(
     if requested not in (ROUND3_FUSION, ENTROPY_FUSION):
         raise ValueError(f"Round 3 fusion type must be c-msma, not {requested!r}")
     pairs = to_pairs(read_script_args(round3_script(task)))
-    drop = {"--dn_confidence_threshold"} if canonical_task(task) == "pneumonia-48h" else None
-    return _apply(pairs, {**overrides, "--fusion_type": requested}, drop)
+    return _apply(pairs, {**overrides, "--fusion_type": requested})

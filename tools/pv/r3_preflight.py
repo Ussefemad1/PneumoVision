@@ -62,6 +62,7 @@ def split_counts(dataset, task: str) -> dict:
         ),
         "rr": int(sum(note_present(t) for t in rows["radiology_text"].values)),
     }
+    # pneumonia-48h and mortality are no-DN tasks; discharge notes are not a valid modality.
     if task == "phenotyping":
         counts["dn"] = int(sum(note_present(t) for t in rows["discharge_text"].values))
     return counts
