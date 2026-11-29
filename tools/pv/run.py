@@ -490,6 +490,7 @@ def record(run: dict, best: Path, who: str) -> dict[str, str]:
 #: Manifest note naming the metric, per task (phenotyping text unchanged).
 METRIC_NOTE = {
     "phenotyping": "metric=pneumonia (class 21), val split",
+    "pneumonia-48h": "metric=pneumonia (class 21), val split (48h window)",
     "in-hospital-mortality": "metric=in-hospital mortality (1 class), val split",
 }
 

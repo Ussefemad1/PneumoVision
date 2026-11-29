@@ -168,6 +168,7 @@ def test_preflight_does_not_count_discharge_notes_for_pneumonia48():
 
 def test_target_and_list_count_expectations_are_task_specific():
     assert TARGET_CLASS[TASK] == PNEUMONIA == 21
+    assert run.METRIC_NOTE[TASK] == "metric=pneumonia (class 21), val split (48h window)"
     assert set(EXPECTED[TASK].values()) == {None}
 
 
