@@ -7,7 +7,7 @@
 Text readers (rr/dn) also need ``--bert-model-name`` on real data, e.g.
 ``--bert-model-name dmis-lab/biobert-v1.1``. Round 2 and 2b inherit it.
 
-``--task`` (default phenotyping; ``mortality`` for in-hospital mortality) is
+``--task`` (default phenotyping; ``pneumonia-48h`` or ``mortality``) is
 recorded, and a run only ever loads a parent of its own task. DN is refused for
 mortality: discharge notes leak the outcome.
 
@@ -113,7 +113,7 @@ def main(argv: list[str] | None = None) -> dict[str, str]:
         "--task",
         choices=sorted(TASK_ALIASES),
         default="phenotyping",
-        help="phenotyping (default) or mortality (= in-hospital-mortality)",
+        help="phenotyping (default), pneumonia-48h (25 labels, first 48h), or mortality",
     )
     p.add_argument("--seed", default="")
     p.add_argument("--val-auroc", dest="val_auroc", default="")

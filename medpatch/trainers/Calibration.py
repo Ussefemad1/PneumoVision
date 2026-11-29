@@ -206,7 +206,7 @@ class calibration(Trainer):
             probs = torch.sigmoid(pred)
             
             if 'c-unimodal' in self.args.fusion_type:
-                if self.args.task == 'phenotyping':
+                if self.args.num_classes > 1:
                     if 'c-unimodal_ehr' in self.args.fusion_type:
                         probs = self.pad_to_length(probs, max_len=48)
                     y = y.unsqueeze(1).repeat(1, pred.shape[1], 1)
@@ -219,7 +219,7 @@ class calibration(Trainer):
             # The ECE tensors must match in length across batches. EHR batches
             # differ in length, and only probs was padded, so torch.cat(outGT)
             # failed. Pad the labels the same way as the probs.
-            if 'c-unimodal_ehr' in self.args.fusion_type and self.args.task == 'phenotyping':
+            if 'c-unimodal_ehr' in self.args.fusion_type and self.args.num_classes > 1:
                 y = self.pad_to_length(y, max_len=48)
             
             # if 'c-unimodal_ehr' in self.args.fusion_type:
