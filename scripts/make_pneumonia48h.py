@@ -1,9 +1,11 @@
 """Build the `pneumonia-48h` EHR folder from the existing `phenotyping` folder.
 
 Phase 2 of the CXR track (see docs/cxr_progress_notes.md, "DECISION: two-phase
-task structure"). This builds the dedicated `pneumonia-48h` data folder used by
-the integrated repo task. It retains the 25 phenotype labels while limiting
-the observable EHR timeseries to the first 48 hours.
+task structure"). The extension pairs MedPatch's 48-hour window, which the
+upstream code reaches only under `in-hospital-mortality`, with the phenotype
+labels, which it reaches only under `phenotyping`. MedPatch never evaluates
+that combination, so this measures early pneumonia detection rather than
+whole-stay recognition.
 
 **No new data is downloaded and no raw MIMIC file is read.** Everything comes
 from the phenotyping task folder that already exists: the whole-stay timeseries

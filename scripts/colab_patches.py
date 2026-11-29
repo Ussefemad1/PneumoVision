@@ -51,17 +51,50 @@ augmentation -- so the remaining runs attack overfitting directly and keep the
 paper's augmentation. Do not apply this patch in later runs.
 
 ----------------------------------------------------------------------------
-PATCH 2 -- pneumonia-48h task (integrated in main)
+PATCH 2 -- the pneumonia-48h task (Phase 2)
 ----------------------------------------------------------------------------
 
-The pneumonia-48h task is implemented directly in medpatch/ and tools/pv/.
-Do not apply a runtime text patch to DataFusion.py. A clean clone already
-recognises --task pneumonia-48h, keeps the 25 phenotype labels (pneumonia
-index 21), uses the first 48 hours, and refuses discharge-note (DN) readers.
+Teaches DataFusion the new task name. The window logic is mortality's, already
+in the file; the labels come from `--labels_set pheno`, which is independent of
+the task name, so nothing else has to change.
 
-Build the task data folder once with scripts/make_pneumonia48h.py, then use
-the tools.pv run/import/preflight commands documented in docs/PNEUMONIA48H.md.
-The task has separate manifest lineage and must not use phenotyping parents.
+Build the data folder first, once, with scripts/make_pneumonia48h.py.
+
+    from pathlib import Path
+
+    f = Path("/content/PneumoVision/medpatch/datasets/DataFusion.py")
+    s = f.read_text()
+    n = 0
+
+    # Every place the 48-hour window is chosen by task name.
+    for old, new in [
+        ("if args.task == 'in-hospital-mortality':",
+         "if args.task in ('in-hospital-mortality', 'pneumonia-48h'):"),
+        ('if args.task == "in-hospital-mortality":',
+         'if args.task in ("in-hospital-mortality", "pneumonia-48h"):'),
+    ]:
+        n += s.count(old)
+        s = s.replace(old, new)
+
+    f.write_text(s)
+    print(f"DataFusion: {n} task checks widened to include pneumonia-48h")
+    assert n >= 3, "expected at least 3 -- the file changed upstream, re-check"
+
+Then train with:
+
+    --task pneumonia-48h \\
+    --labels_set pheno \\
+    --num_classes 25 \\
+    --ehr_data_dir /content/ehr \\
+    --normalizer_state normalizers/ihm_ts1.0.input_str_previous.start_time_zero.normalizer
+
+and report label column 21 (pneumonia) of the 25.
+
+Note on the normalizer: fusion_main.py defaults to the *phenotyping* file for
+every task (fusion_main.py:112). pneumonia-48h uses 48-hour windows, so the
+`ihm_` file is the matching one. It does not affect a `unimodal_cxr` run, whose
+predictions never touch the EHR tensor, but it matters as soon as the branch is
+fused -- so pass it from the start and the fused run inherits a correct setting.
 
 ----------------------------------------------------------------------------
 PATCH 3 -- split learning rate: backbone 10x slower than the head

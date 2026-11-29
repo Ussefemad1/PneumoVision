@@ -33,16 +33,15 @@ training setup are all verified at once.
 
 **Do not build the Phase 2 task until Phase 1 is confirmed against the paper.**
 
-### Phase 2 (implemented) — our own extension
+### Phase 2 (later) — our own extension
 
-The dedicated `--task pneumonia-48h` is implemented in `main`. It combines the
-48-hour observation window with the 25 phenotype labels (`--labels_set pheno`,
-`--num_classes 25`), reports pneumonia at index 21, and has its own manifest
-lineage, checkpoints and Round 3 cache. It uses EHR, CXR and RR only; discharge
-notes are excluded because they fall outside the prediction window.
+Add a new task (working name `--task pneumonia-48h`) combining:
 
-The implementation reuses the mortality window path without changing the
-existing in-hospital-mortality task or its one-class labels.
+- the 48-hour window logic, currently reached only under `in-hospital-mortality`
+- the pneumonia label, currently reached only under `phenotyping`
+
+Roughly 15 lines: a new task branch following the existing pattern, reusing both
+pieces of logic unchanged.
 
 **Framing — this matters for the thesis.** This is an **extension**, not a fix
 and not "completing" something the authors left unfinished. MedPatch pairs the
@@ -52,13 +51,12 @@ original work did not study, and adding it extends their benchmark to **early
 pneumonia detection**. Describe it as an extension in all documentation and
 thesis text — never as a fix, a gap, or a missing feature.
 
-### Task flags and lineage
+### Why the flags cannot be mixed today
 
-`--task phenotyping` remains the whole-stay, 25-label benchmark. It must not be
-used as a shortcut for the 48-hour experiment. Use `--task pneumonia-48h` for
-the 48-hour extension. Its task value is kept separate in the manifest because
-both tasks have 25 outputs and mixing their checkpoints would otherwise look
-shape-compatible while using different observation windows.
+There is no existing flag combination giving 48-hour window + pneumonia label.
+Running `--task phenotyping` expecting a 48-hour result **silently yields the
+whole-stay window** — no error, and a plausible-looking AUROC. Until Phase 2
+exists, `--task phenotyping` is the whole-stay task, full stop.
 
 ### Image assignment — no re-download needed
 
