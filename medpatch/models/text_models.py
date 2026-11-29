@@ -1,6 +1,26 @@
+import math
+
 import torch
 from torch import nn
 from transformers import BertModel, BertTokenizerFast
+
+
+class LoRALinear(nn.Module):
+    """A frozen nn.Linear plus a trainable low-rank update: y = W x + b + (B A x) * alpha / r (B starts at zero)."""
+
+    def __init__(self, base, r, alpha, dropout):
+        super().__init__()
+        self.base = base
+        for p in self.base.parameters():
+            p.requires_grad = False
+        self.lora_A = nn.Parameter(torch.empty(r, base.in_features))
+        self.lora_B = nn.Parameter(torch.zeros(base.out_features, r))
+        nn.init.kaiming_uniform_(self.lora_A, a=math.sqrt(5))
+        self.scale = alpha / r
+        self.drop = nn.Dropout(dropout)
+
+    def forward(self, x):
+        return self.base(x) + (self.drop(x) @ self.lora_A.t() @ self.lora_B.t()) * self.scale
 
 class Text_encoder(nn.Module):
     def __init__(self, args, device):
@@ -34,6 +54,18 @@ class Text_encoder(nn.Module):
         # Freeze the BERT model
         for param in self.bert.parameters():
             param.requires_grad = False
+
+        # Optional (defaults keep the original behaviour): better averaging, LoRA adapters, chunk cap
+        self.text_pooling = getattr(args, 'text_pooling', 'repo') or 'repo'
+        self.lora_rank = getattr(args, 'text_lora_rank', 0) or 0
+        self.max_chunks = getattr(args, 'text_max_chunks', 0) or 0
+        if self.lora_rank > 0:
+            for name, mod in list(self.bert.named_modules()):
+                if name.endswith('attention.self'):
+                    for child in ('query', 'value'):
+                        setattr(mod, child, LoRALinear(getattr(mod, child), self.lora_rank,
+                                                       getattr(args, 'text_lora_alpha', 16.0),
+                                                       getattr(args, 'text_lora_dropout', 0.1)))
 
         # Separate FC layers for DN and RR modalities
         
@@ -70,13 +102,37 @@ class Text_encoder(nn.Module):
         num_chunks = len(encoded_inputs['input_ids'])
         sample_mapping = encoded_inputs['overflow_to_sample_mapping']  # List of indices mapping chunks to original notes
 
+        if self.max_chunks > 0:              # keep only the first max_chunks chunks of each note
+            keep, seen = [], {}
+            for idx, mapping in enumerate(sample_mapping.tolist()):
+                seen[mapping] = seen.get(mapping, 0) + 1
+                if seen[mapping] <= self.max_chunks:
+                    keep.append(idx)
+            keep = torch.tensor(keep, dtype=torch.long)
+            encoded_inputs = {k: encoded_inputs[k][keep] for k in ('input_ids', 'attention_mask', 'overflow_to_sample_mapping')}
+            sample_mapping = encoded_inputs['overflow_to_sample_mapping']
+
         input_ids = encoded_inputs['input_ids'].to(self.device)
         attention_mask = encoded_inputs['attention_mask'].to(self.device)
 
-        # Get BERT embeddings for all chunks
-        with torch.no_grad():
+        # Get BERT embeddings for all chunks (gradients only when LoRA adapters are being trained)
+        with (torch.enable_grad() if (self.lora_rank > 0 and self.training) else torch.no_grad()):
             outputs = self.bert(input_ids=input_ids, attention_mask=attention_mask)
             chunk_embeddings = outputs.last_hidden_state  # Shape: [num_chunks, 512, hidden_dim]
+
+        if self.text_pooling == 'masked':
+            # mean over the real tokens of all chunks of each note (padding excluded); the vector is repeated over the
+            # 512 positions, so the later mean over positions returns exactly this vector
+            mk = attention_mask.unsqueeze(-1).to(chunk_embeddings.dtype)
+            s, c = (chunk_embeddings * mk).sum(1), mk.sum(1)
+            owner = sample_mapping.to(self.device)
+            S = torch.zeros(len(notes), s.shape[1], device=s.device, dtype=s.dtype).index_add_(0, owner, s)
+            C = torch.zeros(len(notes), 1, device=s.device, dtype=s.dtype).index_add_(0, owner, c)
+            batch_embeddings = (S / C.clamp_min(1.0)).unsqueeze(1).expand(-1, max_length, -1)
+            projected_embeddings = fc_layer(batch_embeddings)
+            if 'c-' in self.args.fusion_type or 'healnet' in self.args.fusion_type:
+                return projected_embeddings, batch_embeddings
+            return projected_embeddings
 
         # Initialize a list to hold averaged embeddings for each note
         batch_size = len(notes)

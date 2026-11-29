@@ -69,6 +69,13 @@ def args_parser():
     parser.add_argument('--loss', type=str, default=None, help='state dir path')
     parser.add_argument('--output_dim_cxr', type=int, default=512, help='state dir path')
     parser.add_argument('--output_dim_rr', type=int, default=512, help='state dir path')
+    parser.add_argument('--text_pooling', type=str, default='repo', choices=['repo', 'masked'],
+                        help="repo: mean over chunks per position, padding included (original). masked: mean over the "
+                             "real tokens of all chunks of a note, padding excluded (Farida's 'better averaging')")
+    parser.add_argument('--text_lora_rank', type=int, default=0, help='>0: LoRA adapters on BERT query/value (0 = off)')
+    parser.add_argument('--text_lora_alpha', type=float, default=16.0, help='LoRA scaling alpha')
+    parser.add_argument('--text_lora_dropout', type=float, default=0.1, help='LoRA dropout')
+    parser.add_argument('--text_max_chunks', type=int, default=0, help='>0: keep only the first N 512-token chunks per note')
     parser.add_argument('--output_dim_dn', type=int, default=512, help='state dir path')
     parser.add_argument('--output_dim', type=int, default=512, help='state dir path')
     parser.add_argument('--image_size', type=int, default=384, help='state dir path')
