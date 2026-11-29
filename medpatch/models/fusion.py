@@ -205,7 +205,7 @@ class Fusion(nn.Module):
             
             for mod in modalities:
                 if mod == "EHR":
-                    ehr_channels = 48 if args.task in ("in-hospital-mortality", "pneumonia-48h") else 2646
+                    ehr_channels = 48 if args.task == "in-hospital-mortality" else 2646
                     channel_dims.append(ehr_channels)
                     num_spatial_axes.append(1)  # sequential
                 elif mod == "CXR":
@@ -1031,8 +1031,6 @@ class TempCUnimodalEHR(nn.Module):
         self.ehr_confidence_predictor = ConfidencePredictor(self.args, ehr_model.full_feats_dim)
         if args.task == 'in-hospital-mortality':
             self.max_seq_len = 48
-        elif args.task == 'pneumonia-48h':
-            self.max_seq_len = 48
         else:
             self.max_seq_len = 2646
         self.num_classes = args.num_classes
@@ -1048,8 +1046,6 @@ class TempCUnimodalEHR(nn.Module):
         # Add the temperature parameter (the only one we keep trainable)
         if args.task == 'in-hospital-mortality':
             self.ehr_temperature = nn.Parameter(torch.ones(self.max_seq_len))
-        elif args.task == 'pneumonia-48h':
-            self.ehr_temperature = nn.Parameter(torch.ones(self.max_seq_len, self.num_classes))
         else:
             self.ehr_temperature = nn.Parameter(torch.ones(self.max_seq_len, self.num_classes))
 
@@ -1249,10 +1245,7 @@ class CMSMAFusion(nn.Module):
         # One output dimension assumed for simplicity. If multiclass, adjust accordingly.
         self.ehr_classifier = Classifier(self.ehr_model.feats_dim, self.args) if 'EHR' in self.modalities else None
         self.ehr_confidence_predictor = ConfidencePredictor(self.args, self.ehr_model.full_feats_dim)
-        if args.task == 'pneumonia-48h':
-            self.ehr_temperature = nn.Parameter(torch.ones(48, args.num_classes))
-        else:
-            self.ehr_temperature = nn.Parameter(torch.ones(48)) if args.task == 'in-hospital-mortality' else nn.Parameter(torch.ones(2646, args.num_classes))
+        self.ehr_temperature = nn.Parameter(torch.ones(48)) if args.task == 'in-hospital-mortality' else nn.Parameter(torch.ones(2646, args.num_classes))
 
         if 'CXR' in self.modalities:
             self.cxr_classifier = Classifier(self.cxr_model.feats_dim, self.args)
@@ -2428,10 +2421,7 @@ class EMSMAFusion(nn.Module):
         # One output dimension assumed for simplicity. If multiclass, adjust accordingly.
         self.ehr_classifier = Classifier(self.ehr_model.feats_dim, self.args) if 'EHR' in self.modalities else None
         self.ehr_confidence_predictor = ConfidencePredictor(self.args, self.ehr_model.full_feats_dim)
-        if args.task == 'pneumonia-48h':
-            self.ehr_temperature = nn.Parameter(torch.ones(48, args.num_classes))
-        else:
-            self.ehr_temperature = nn.Parameter(torch.ones(48)) if args.task == 'in-hospital-mortality' else nn.Parameter(torch.ones(2646, args.num_classes))
+        self.ehr_temperature = nn.Parameter(torch.ones(48)) if args.task == 'in-hospital-mortality' else nn.Parameter(torch.ones(2646, args.num_classes))
 
         if 'CXR' in self.modalities:
             self.cxr_classifier = Classifier(self.cxr_model.feats_dim, self.args)

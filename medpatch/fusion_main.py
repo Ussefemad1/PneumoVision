@@ -109,10 +109,7 @@ cont_channels = [i for (i, x) in enumerate(discretizer_header) if x.find("->") =
 normalizer = Normalizer(fields=cont_channels)  # choose here which columns to standardize
 normalizer_state = args.normalizer_state
 if normalizer_state is None:
-    normalizer_name = ('normalizers/ihm_ts{}.input_str_previous.start_time_zero.normalizer'
-                       if args.task == 'pneumonia-48h' else
-                       'normalizers/ph_ts{}.input_str_previous.start_time_zero.normalizer')
-    normalizer_state = normalizer_name.format(args.timestep)
+    normalizer_state = 'normalizers/ph_ts{}.input_str_previous.start_time_zero.normalizer'.format(args.timestep)
     normalizer_state = os.path.join(os.path.dirname(__file__), normalizer_state)
 normalizer.load_params(normalizer_state)
 

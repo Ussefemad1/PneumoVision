@@ -48,6 +48,9 @@ FULL_NAME = "train_listfile.full.csv"
 #: filter, before the stay drop; "train" after both (None: not confirmed).
 EXPECTED: dict[str, dict[str, int | None]] = {
     "phenotyping": {"train_filtered": 42_328, "train": 42_327, "val": 4_756, "test": 11_845},
+    # Listfile counts are measured from the built cohort; 6,677 image-bearing stays
+    # are not equivalent to the full EHR listfile counts.
+    "pneumonia-48h": {"train_filtered": None, "train": None, "val": None, "test": None},
     "in-hospital-mortality": {"train_filtered": 19_064, "train": None, "val": 2_161, "test": 5_302},
 }
 

@@ -77,6 +77,8 @@ def model_args(reader: str, task: str, stage: str, bert_model_name: str | None):
     overrides: dict[str, str | None] = {}
     if reader in manifest.TEXT_READERS:
         overrides["--bert_model_name"] = bert_model_name or manifest.DEFAULT_BERT
+    if task == "pneumonia-48h":
+        overrides.update({"--task": task, "--labels_set": "pheno", "--num_classes": "25"})
     return parse_args(build_argv(stage, reader, overrides, task=task))
 
 

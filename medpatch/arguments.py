@@ -86,7 +86,7 @@ def args_parser():
     parser.add_argument('--calibration', type=str, default=None, help='calibrate or not')
     
     parser.add_argument('--run_method', type=str, default='fine_tune', help='train or eval for [fused_ehr, fused_cxr, uni_cxr, uni_ehr]')
-    parser.add_argument('--task', type=str, default='phenotyping', help='train or eval for phenotyping, pneumonia-48h, in-hospital-mortality, decompensation, length-of-stay')
+    parser.add_argument('--task', type=str, default='phenotyping', help='train or eval for in-hospital-mortality or phenotyping, decompensation, length-of-stay')
     parser.add_argument('--labels_set', type=str, default='pheno', help='pheno, radiology')
 
     parser.add_argument('--data_ratio', type=float, default=1.0, help='percentage of uppaired data samples')

@@ -62,11 +62,10 @@ def normalizer_state_path(args) -> Path:
     """
     if args.normalizer_state:
         return Path(args.normalizer_state)
-    prefix = "ihm" if args.task == "pneumonia-48h" else "ph"
     return (
         MEDPATCH
         / "normalizers"
-        / f"{prefix}_ts{args.timestep}.input_str_previous.start_time_zero.normalizer"
+        / f"ph_ts{args.timestep}.input_str_previous.start_time_zero.normalizer"
     )
 
 
