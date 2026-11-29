@@ -766,7 +766,9 @@ def generate_pneumonia48h(out: Path, preset_name: str, seed: int = 0) -> dict:
             source_ts = source / source_sub / stay_file
             if not source_ts.is_file():
                 continue
-            raw = pd.read_csv(source_ts)
+            # Preserve categorical channels exactly as written (e.g. "15", not "15.0");
+            # pandas numeric inference would make the MedPatch discretizer reject them.
+            raw = pd.read_csv(source_ts, dtype=str).fillna("")
             hour_col = "Hours" if "Hours" in raw.columns else raw.columns[0]
             hours = pd.to_numeric(raw[hour_col], errors="coerce")
             windowed = raw.loc[(hours > -1e-6) & (hours < MORTALITY_WINDOW_HOURS + 1e-6)]
@@ -824,8 +826,8 @@ def make_round3_variant(out: Path, task: str = "phenotyping", seed: int = 0) -> 
     """
     rng = np.random.default_rng(seed + 7_919)
     notes, cxr = out / "notes", out / "cxr"
-    task_dir = {"phenotyping": "phenotyping", MORTALITY_TASK: MORTALITY_TASK,
-                PNEUMONIA48_TASK: PNEUMONIA48_TASK}[task]
+    task_dir = {"phenotyping": "phenotyping", "mortality": MORTALITY_TASK,
+                MORTALITY_TASK: MORTALITY_TASK, PNEUMONIA48_TASK: PNEUMONIA48_TASK}[task]
     stays = pd.read_csv(out / "ehr" / "root" / "all_stays.csv")
     hadm = stays["hadm_id"].to_numpy()
     shuffled = rng.permutation(hadm)
