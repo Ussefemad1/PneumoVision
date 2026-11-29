@@ -226,7 +226,7 @@ class MSMA_Trainer(Trainer):
                 else:
                     pred = output[self.args.fusion_type].squeeze()
                 if 'c-unimodal' in self.args.fusion_type:
-                    if self.args.num_classes > 1:
+                    if self.args.task == 'phenotyping':
                         y = y.unsqueeze(1).repeat(1, pred.shape[1], 1)
                     else:
                         y = y.unsqueeze(1).repeat(1, pred.shape[1])
@@ -361,7 +361,7 @@ class MSMA_Trainer(Trainer):
                         if len(pred.shape) > 1:
                              pred = pred.squeeze()
                     if 'c-unimodal' in self.args.fusion_type:
-                        if self.args.num_classes > 1:
+                        if self.args.task == 'phenotyping':
                             y = y.unsqueeze(1).repeat(1, pred.shape[1], 1)
                         else:
                             y = y.unsqueeze(1).repeat(1, pred.shape[1])
