@@ -110,7 +110,6 @@ def test_round3_plan_uses_three_matching_parents_and_no_dn(repo_state, tmp_path)
     rows = {reader: add_row(repo_state, "r2b", reader) for reader in READERS_FOR_TASK[TASK]}
     args = round3.build_parser().parse_args([
         "--task", TASK, "--data", "virtual", "--data-root", str(root),
-        "--cache-dir", str(tmp_path / "cache"),
     ])
     plan = round3.plan(args)
     argv = plan["argv"]
