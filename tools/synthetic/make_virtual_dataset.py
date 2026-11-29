@@ -797,6 +797,7 @@ def generate_pneumonia48h(out: Path, preset_name: str, seed: int = 0) -> dict:
     pd.DataFrame(columns=NOTE_COLUMNS).to_csv(out / "notes" / "discharge.csv", index=False)
 
     summary.update({
+        "stays": total,
         "task": PNEUMONIA48_TASK,
         "window_hours": MORTALITY_WINDOW_HOURS,
         "split_sizes": split_sizes,

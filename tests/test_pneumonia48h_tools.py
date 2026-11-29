@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from types import SimpleNamespace
+
 import pandas as pd
 import pytest
 
@@ -150,16 +152,17 @@ def test_preflight_does_not_count_discharge_notes_for_pneumonia48():
     })
 
     class FakeDataset:
-        metadata_with_labels = frame
-        cxr_ds = type("FakeCXR", (), {
-            "filenames_to_path": {"d1": "image.jpg"},
-            "filesnames_to_labels": {"d1": 1},
-        })()
+        def __init__(self, metadata):
+            self.metadata_with_labels = metadata
+            self.cxr_ds = SimpleNamespace(
+                filenames_to_path={"d1": "image.jpg"},
+                filesnames_to_labels={"d1": 1},
+            )
 
         def __len__(self):
-            return len(frame)
+            return len(self.metadata_with_labels)
 
-    counts = split_counts(FakeDataset(), TASK)
+    counts = split_counts(FakeDataset(frame), TASK)
     assert "dn" not in counts
     assert counts["rr"] == 1
 
