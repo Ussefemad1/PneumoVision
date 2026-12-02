@@ -237,7 +237,13 @@ def test_every_missing_modality_combination_returns_a_result(loaded, task):
         assert result.received.mode == "model"
         a = result.alphas
         total = a.high + a.low + a.miss + sum(v or 0.0 for v in (a.ehr, a.cxr, a.rr, a.dn))
-        assert abs(total - 1.0) < 1e-6
+        assert result.missingness.vector["ehr"] is ehr
+        if ehr:
+            assert abs(total - 1.0) < 1e-6
+        else:  # placeholder vitals: weight hidden, not redistributed to the real inputs
+            assert a.ehr is None and 0.0 < total < 1.0
+            assert "ehr" not in result.fusion_model.internals.votes
+            assert any("placeholder vitals" in n for n in result.fusion_model.notes)
         assert (result.unimodal.cxr is None) is not cxr
         assert result.fusion_model is not None and result.fusion_model.calibrated is False
 

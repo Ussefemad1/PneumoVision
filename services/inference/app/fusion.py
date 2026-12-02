@@ -116,6 +116,13 @@ def normalizer_file(args: Any, medpatch_root: Path, extra_dirs: tuple[Path, ...]
     raise FusionLoadError(f"normalizer {name} is not bundled under {bundled}")
 
 
+EHR_IMPUTED_NOTE = (
+    "No EHR values were sent: the model was fed all-normal placeholder vitals (it was trained "
+    "with EHR always present). The EHR is shown as missing and its placeholder vote and "
+    "weight are hidden; the score is less reliable without vitals."
+)
+
+
 @dataclass
 class FusionScore:
     """Everything one forward pass produced, for the task's output class."""
@@ -136,6 +143,8 @@ class FusionScore:
     missingness_logit: float
     alphas: dict[str, float]
     notes: list[str] = field(default_factory=list)
+    #: True when no EHR was sent and the model ran on placeholder vitals.
+    ehr_imputed: bool = False
 
 
 @dataclass
@@ -260,10 +269,7 @@ class FusionModel:
             # Training always had EHR; with nothing charted the discretizer
             # imputes every hour with its normal values (masks all zero).
             rows = [["0.5"] + [""] * (len(self.discretizer._header) - 1)]
-            notes.append(
-                "No EHR values were sent: the stay was fed as all-normal imputed "
-                "values (training always had EHR)."
-            )
+            notes.append(EHR_IMPUTED_NOTE)
         data = self.discretizer.transform(np.array(rows), end=end)[0]
         data = self.normalizer.transform(data)
         x, seq_lengths = pad_zeros([data], args=self.args)
@@ -379,6 +385,7 @@ class FusionModel:
             missingness_logit=float(captured["missingness"].reshape(-1)[k]),
             alphas=alphas,
             notes=notes,
+            ehr_imputed=EHR_IMPUTED_NOTE in notes,
         )
 
     def _standalone_scores(
@@ -770,6 +777,16 @@ def build_fusion_result(req: PredictRequest, cxr: Any, fm: FusionModel, score: F
     )
 
     present = {m: score.present.get(m, False) for m in ("ehr", "cxr", "rr", "dn")}
+    # Weights as the model used them (placeholder EHR included), normalised before hiding it,
+    # so the shown shares of the real inputs are not inflated.
+    alphas = {c: a for c, a in score.alphas.items() if c in ("miss", "low", "high") or present.get(c)}
+    total = sum(alphas.values()) or 1.0
+    alphas = {c: a / total for c, a in alphas.items()}
+    votes = dict(score.votes)
+    if score.ehr_imputed:
+        present["ehr"] = False          # banner lists EHR as missing; no EHR confidence map
+        alphas.pop("ehr", None)          # hide the placeholder's weight
+        votes.pop("ehr", None)           # and its vote
     rng = _seeded_rng(req.seed or "no-seed", req.task, "fusion")
     confidence = _build_confidence(req, rng, present, req.notes or [])
 
@@ -793,9 +810,6 @@ def build_fusion_result(req: PredictRequest, cxr: Any, fm: FusionModel, score: F
             kind="trained", model=f"{label}: standalone Round 1 reader", test_auroc=auroc
         )
 
-    alphas = {c: a for c, a in score.alphas.items() if c in ("miss", "low", "high") or present.get(c)}
-    total = sum(alphas.values()) or 1.0
-    alphas = {c: a / total for c, a in alphas.items()}
     return PredictionResult(
         probability=clamp(score.probability),
         unimodal=UnimodalScores(**{m: clamp(p) for m, p in score.standalone.items()}),
@@ -821,7 +835,7 @@ def build_fusion_result(req: PredictRequest, cxr: Any, fm: FusionModel, score: F
             calibrated=False,
             standalone=fm.standalone_state,  # type: ignore[arg-type]
             internals=FusionInternals(
-                votes={m: lp(v) for m, v in score.votes.items()},
+                votes={m: lp(v) for m, v in votes.items()},
                 high=lp(score.head_logits["high"]),
                 low=lp(score.head_logits["low"]),
                 missingness=lp(score.missingness_logit),
