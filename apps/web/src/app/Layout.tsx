@@ -31,7 +31,6 @@ const DOCTOR_NAV: NavItem[] = [
 /** An admin's workspace: accounts, oversight, the activity log. No patient data. */
 const ADMIN_NAV: NavItem[] = [
   { to: '/users', label: 'Users', icon: 'shield' },
-  { to: '/assignments', label: 'Assign patients', icon: 'users' },
   { to: '/analyze', label: 'All analyses', icon: 'history' },
   { to: '/activity', label: 'Activity log', icon: 'pulse' },
 ];
@@ -44,7 +43,6 @@ const PAGE_TITLES: [RegExp, string][] = [
   [/^\/analyze/, 'Analyses'],
   [/^\/alerts/, 'Alerts'],
   [/^\/users/, 'Users'],
-  [/^\/assignments/, 'Assign patients'],
   [/^\/activity/, 'Activity log'],
   [/^\/replay/, 'ICU Replay'],
   [/^\/stays\//, 'Patient stay'],

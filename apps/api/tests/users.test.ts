@@ -15,7 +15,6 @@ import { activityRoutes } from '../src/modules/activity/routes.js';
 import { authRoutes } from '../src/modules/auth/routes.js';
 import { clinicalRoutes } from '../src/modules/clinical/routes.js';
 import { dashboardRoutes } from '../src/modules/dashboard/routes.js';
-import { assignmentRoutes, assignUnownedStays } from '../src/modules/users/assignments.js';
 import { migrateRetiredRoles } from '../src/modules/users/migrate.js';
 import { userRoutes } from '../src/modules/users/routes.js';
 import { clearCollections, startMemoryMongo, stopMemoryMongo } from './helpers/mongo.js';
@@ -65,7 +64,6 @@ beforeAll(async () => {
   apiRouter.use(dashboardRoutes());
   apiRouter.use(userRoutes());
   apiRouter.use(activityRoutes());
-  apiRouter.use(assignmentRoutes());
   apiRouter.use(clinicalRoutes(env, (id) => `/img/${id}`));
   app = createApp({ env, logger, apiRouter });
 }, 180_000);
@@ -281,48 +279,6 @@ describe('each doctor has their own patients', () => {
     ).toBe(404);
     const patients = await request(app).get('/api/v1/patients').set('Cookie', doctor);
     expect(patients.body.data).toHaveLength(1);
-  });
-
-  it('lets the admin assign, reassign and spread patients; doctors cannot', async () => {
-    const one = await UserModel.findOne({ email: 'doctor@pv.local' });
-    const two = await UserModel.create({
-      email: 'two@pv.local',
-      passwordHash: await hashPassword(PASSWORD),
-      name: 'Dr Two',
-      role: 'doctor',
-    });
-    const a = await wardStay('A-01');
-    await wardStay('A-02');
-    const admin = await cookieFor('admin@pv.local');
-    const doctor = await cookieFor('doctor@pv.local');
-
-    expect((await request(app).get('/api/v1/assignments').set('Cookie', doctor)).status).toBe(403);
-
-    const set = await request(app)
-      .patch(`/api/v1/assignments/${String(a._id)}`)
-      .set('Cookie', admin)
-      .send({ doctorId: String(two._id) });
-    expect(set.status).toBe(200);
-    expect((await StayModel.findById(a._id))!.doctorId?.toString()).toBe(String(two._id));
-
-    const toAdmin = await request(app)
-      .patch(`/api/v1/assignments/${String(a._id)}`)
-      .set('Cookie', admin)
-      .send({ doctorId: String((await UserModel.findOne({ role: 'admin' }))!._id) });
-    expect(toAdmin.status).toBe(400);
-
-    const spread = await request(app).post('/api/v1/assignments/distribute').set('Cookie', admin);
-    expect(spread.status).toBe(200);
-    const owners = (await StayModel.find().lean()).map((s) => String(s.doctorId)).sort();
-    expect(owners).toEqual([String(one!._id), String(two._id)].sort());
-  });
-
-  it('gives unassigned stays to the doctors at start-up, idempotently', async () => {
-    await wardStay('A-01');
-    await wardStay('A-02');
-    expect(await assignUnownedStays()).toBe(2);
-    expect(await assignUnownedStays()).toBe(0);
-    expect(await StayModel.countDocuments({ doctorId: null })).toBe(0);
   });
 });
 

@@ -10,7 +10,6 @@ import './db/models.js';
 import { backfillPredictions } from './demo/backfill.js';
 import { seedAdmin, seedDemoData } from './demo/seed.js';
 import { activityRoutes } from './modules/activity/routes.js';
-import { assignmentRoutes, assignUnownedStays } from './modules/users/assignments.js';
 import { migrateRetiredRoles } from './modules/users/migrate.js';
 import { userRoutes } from './modules/users/routes.js';
 import { InferenceClient } from './lib/inferenceClient.js';
@@ -63,7 +62,6 @@ async function main(): Promise<void> {
   await connectMongo(mongoUri, logger);
   await syncIndexes(logger);
   await migrateRetiredRoles(logger);
-  await assignUnownedStays(logger);
   const { VitalsModel } = await import('./db/models.js');
   await VitalsModel.createCollection().catch(() => undefined);
 
@@ -92,7 +90,6 @@ async function main(): Promise<void> {
 
   if (env.DEMO_MODE) {
     await seedDemoData(env, logger);
-    await assignUnownedStays(logger);
     await backfillPredictions(predictions, logger);
   }
 
@@ -106,7 +103,6 @@ async function main(): Promise<void> {
   apiRouter.use(simulationRoutes(simulation));
   apiRouter.use(userRoutes());
   apiRouter.use(activityRoutes());
-  apiRouter.use(assignmentRoutes());
 
   const server = http.listen(env.API_PORT, () => {
     logger.info({ port: env.API_PORT, env: env.NODE_ENV, demo: env.DEMO_MODE }, 'api listening');
