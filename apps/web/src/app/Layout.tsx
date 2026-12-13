@@ -6,7 +6,6 @@ import { getData } from '../lib/api.js';
 import { cn } from '../lib/cn.js';
 import { useTheme, type ThemeChoice } from '../lib/theme.js';
 import { Icon, type IconName } from '../components/icons.jsx';
-import { DisclaimerScope } from '../components/Disclaimer.jsx';
 import { LogoMark, Wordmark } from '../components/Logo.jsx';
 import { useAuth } from './auth.jsx';
 
@@ -174,9 +173,6 @@ export function Layout() {
           <NavLink to="/replay" className={navClass}>
             <Icon name="play" />
             <span className="min-[900px]:flex-1">ICU Replay</span>
-            <span className="rounded-md bg-sidebar-active px-1.5 py-0.5 text-xs font-semibold uppercase tracking-[0.06em] text-sidebar-ink">
-              Demo
-            </span>
           </NavLink>
         </div>
 
@@ -194,27 +190,9 @@ export function Layout() {
         tabIndex={-1}
         className="flex w-full min-w-0 max-w-[1440px] flex-1 flex-col gap-[22px] px-4 py-6 min-[900px]:px-10 min-[900px]:py-7 focus:outline-none"
       >
-        <DisclaimerScope>
-          {(hasPageDisclaimer) => (
-            <>
-              <div className="min-w-0 flex-1">
-                <Outlet />
-              </div>
-              {/*
-               * Deliberately NOT role="note": the Disclaimer component owns
-               * that role, and a bare getByRole('note') must stay
-               * unambiguous. Stands down when the page shows the full one,
-               * so the two never stack.
-               */}
-              {!hasPageDisclaimer && (
-                <div className="note-info flex items-center gap-2.5 px-4 py-3 text-xs">
-                  <Icon name="info" size={16} className="flex-none" />
-                  Research prototype · decision support only · not for clinical use · synthetic data
-                </div>
-              )}
-            </>
-          )}
-        </DisclaimerScope>
+        <div className="min-w-0 flex-1">
+          <Outlet />
+        </div>
       </main>
     </div>
   );
