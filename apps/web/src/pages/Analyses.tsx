@@ -184,16 +184,26 @@ function AnalysisRow({
         <div>{shortDateTime(analysis.createdAt)}</div>
         <div className="text-xs text-ink-muted">{relativeTime(analysis.createdAt)}</div>
       </td>
-      <td className="px-3.5 py-3 font-semibold text-ink">{analysis.pseudoId}</td>
+      <td className="px-3.5 py-3 font-semibold text-ink">
+        {readOnly ? (
+          analysis.pseudoId
+        ) : (
+          <Link to={`/stays/${analysis.stayId}`} className="hover:underline">
+            {analysis.pseudoId}
+          </Link>
+        )}
+      </td>
       {showRequester && (
-        <td className="px-3.5 py-3 text-ink-secondary">{analysis.requestedBy?.name ?? '—'}</td>
+        <td className="px-3.5 py-3 text-ink-secondary">
+          {analysis.requestedBy?.name ?? 'Unknown'}
+        </td>
       )}
       <td className="px-3.5 py-3 capitalize text-ink-secondary">{analysis.task}</td>
       <td className="px-3.5 py-3">
         {analysis.status === 'done' ? (
           <RiskBadge probability={analysis.probability} />
         ) : (
-          <span className="text-ink-muted">—</span>
+          <span className="text-ink-muted">No result</span>
         )}
       </td>
       <td className="px-3.5 py-3">
@@ -206,7 +216,7 @@ function AnalysisRow({
                 title={`${MODALITY_LABELS[m]}: ${present ? 'sent to the model' : 'missing'}`}
                 className={present ? 'badge-on' : 'badge-off'}
               >
-                <span aria-hidden="true">{present ? '✓' : '–'}</span>
+                <span aria-hidden="true">{present ? '✓' : '✕'}</span>
                 {MODALITY_LABELS[m]}
               </span>
             );

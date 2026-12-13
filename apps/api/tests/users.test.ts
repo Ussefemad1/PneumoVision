@@ -27,6 +27,7 @@ import { clearCollections, startMemoryMongo, stopMemoryMongo } from './helpers/m
 
 const PASSWORD = 'correct-horse-battery';
 let app: ReturnType<typeof createApp>;
+let suiteEnv: ReturnType<typeof loadEnv>;
 
 function testKeys() {
   const { privateKey, publicKey } = generateKeyPairSync('ed25519');
@@ -55,6 +56,7 @@ beforeAll(async () => {
     SEED_ADMIN_PASSWORD: PASSWORD,
     SEED_CLINICIAN_PASSWORD: PASSWORD,
   });
+  suiteEnv = env;
   const logger = createLogger({ level: 'silent', isProduction: true });
   const keys = loadKeys(env);
   const apiRouter = Router();
@@ -130,7 +132,7 @@ describe('user administration', () => {
     const res = await request(app)
       .post('/api/v1/users')
       .set('Cookie', admin)
-      .send({ email: 'New.Doc@pv.local', name: 'Dr New', role: 'doctor' });
+      .send({ email: 'New.Doc@pv.local', name: 'Dr New' });
     expect(res.status).toBe(201);
     expect(res.body.data.user).toMatchObject({
       email: 'new.doc@pv.local',
@@ -143,7 +145,7 @@ describe('user administration', () => {
     const dup = await request(app)
       .post('/api/v1/users')
       .set('Cookie', admin)
-      .send({ email: 'new.doc@pv.local', name: 'Dr Dup', role: 'doctor' });
+      .send({ email: 'new.doc@pv.local', name: 'Dr Dup' });
     expect(dup.status).toBe(409);
   });
 
@@ -177,18 +179,28 @@ describe('user administration', () => {
     const res = await request(app)
       .patch(`/api/v1/users/${String(self!._id)}`)
       .set('Cookie', admin)
-      .send({ role: 'doctor' });
+      .send({ isActive: false });
     expect(res.status).toBe(400);
     expect(res.body.error.code).toBe('SELF_LOCKOUT');
   });
 
-  it('rejects a password or an operator in the body', async () => {
+  it('rejects a chosen password, an admin account and a promotion', async () => {
     const admin = await cookieFor('admin@pv.local');
     const withPassword = await request(app)
       .post('/api/v1/users')
       .set('Cookie', admin)
-      .send({ email: 'x@pv.local', name: 'Dr X', role: 'doctor', password: 'chosen' });
+      .send({ email: 'x@pv.local', name: 'Dr X', password: 'chosen' });
     expect(withPassword.status).toBe(400);
+    const asAdmin = await request(app)
+      .post('/api/v1/users')
+      .set('Cookie', admin)
+      .send({ email: 'y@pv.local', name: 'Mr Y', role: 'admin' });
+    expect(asAdmin.status).toBe(400);
+    const promote = await request(app)
+      .patch(`/api/v1/users/${String((await UserModel.findOne({ role: 'doctor' }))!._id)}`)
+      .set('Cookie', admin)
+      .send({ role: 'admin' });
+    expect(promote.status).toBe(400);
   });
 });
 
@@ -198,7 +210,7 @@ describe('activity log', () => {
     await request(app)
       .post('/api/v1/users')
       .set('Cookie', admin)
-      .send({ email: 'log@pv.local', name: 'Dr Log', role: 'doctor' });
+      .send({ email: 'log@pv.local', name: 'Dr Log' });
     await request(app)
       .post('/api/v1/auth/login')
       .send({ email: 'doctor@pv.local', password: 'wrong-password-here' });
@@ -311,5 +323,56 @@ describe('each doctor has their own patients', () => {
     expect(await assignUnownedStays()).toBe(2);
     expect(await assignUnownedStays()).toBe(0);
     expect(await StayModel.countDocuments({ doctorId: null })).toBe(0);
+  });
+});
+
+describe('patient-first workflow', () => {
+  it('lets a doctor add a patient that only they can see', async () => {
+    const doctor = await cookieFor('doctor@pv.local');
+    const res = await request(app)
+      .post('/api/v1/patients')
+      .set('Cookie', doctor)
+      .send({ ward: 'ICU-A', bedLabel: '4', age: 61, sex: 'M' });
+    expect(res.status).toBe(201);
+    expect(res.body.data.pseudoId).toMatch(/^PV-\d{6}$/);
+
+    const stay = await request(app)
+      .get(`/api/v1/stays/${res.body.data.stayId as string}`)
+      .set('Cookie', doctor);
+    expect(stay.status).toBe(200);
+    expect(stay.body.data.patient.demographics).toEqual({ age: 61, sex: 'M' });
+
+    const admin = await cookieFor('admin@pv.local');
+    expect(
+      (
+        await request(app)
+          .post('/api/v1/patients')
+          .set('Cookie', admin)
+          .send({ ward: 'A', bedLabel: '1', age: 50, sex: 'F' })
+      ).status,
+    ).toBe(403);
+  });
+
+  it('seeds only the admin on the live site, once', async () => {
+    const { seedAdmin } = await import('../src/demo/seed.js');
+    const env = { ...suiteEnv, SEED_ADMIN_EMAIL: 'boot@pv.local' };
+    const logger = createLogger({ level: 'silent', isProduction: true });
+    expect(await seedAdmin(env, logger)).toBe(true);
+    expect(await seedAdmin(env, logger)).toBe(false);
+    expect(await StayModel.countDocuments()).toBe(0);
+  });
+
+  it('wipes every patient record but keeps the accounts', async () => {
+    const { resetClinicalData } = await import('../src/cli/reset-clinical.js');
+    const doctor = await cookieFor('doctor@pv.local');
+    await request(app)
+      .post('/api/v1/patients')
+      .set('Cookie', doctor)
+      .send({ ward: 'ICU-A', bedLabel: '1', age: 50, sex: 'F' });
+    const counts = await resetClinicalData(suiteEnv);
+    expect(counts.patients).toBe(1);
+    expect(counts.stays).toBe(1);
+    expect(await PatientModel.countDocuments()).toBe(0);
+    expect(await UserModel.countDocuments()).toBe(2);
   });
 });

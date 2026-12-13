@@ -16,6 +16,7 @@ const ACTION_LABEL: Record<ActivityAction, { label: string; chip: string }> = {
   'user.update': { label: 'User changed', chip: 'chip-accent' },
   'user.reset_password': { label: 'Password reset', chip: 'chip-accent' },
   'patient.assign': { label: 'Patient assigned', chip: 'chip-accent' },
+  'patient.create': { label: 'Patient added', chip: 'chip-low' },
   'analysis.run': { label: 'Analysis', chip: 'chip-low' },
   'prediction.run': { label: 'Prediction', chip: 'chip-low' },
 };
@@ -89,7 +90,7 @@ export function ActivityPage() {
                             <div className="text-xs capitalize text-ink-muted">{e.actor.role}</div>
                           </>
                         ) : (
-                          <span className="text-ink-muted">—</span>
+                          <span className="text-ink-muted">Unknown user</span>
                         )}
                       </td>
                       <td className="px-3.5 py-3">

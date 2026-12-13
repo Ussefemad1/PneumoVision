@@ -166,16 +166,15 @@ jobs:
           if [ $status -ne 0 ]; then echo "::error title=deploy::$(tail -c 2500 /tmp/deploy.log | paste -sd ' ' -)"; exit 1; fi
           echo "::notice title=deploy::deploy.sh succeeded in $((SECONDS - started)) s (self-signed fallback; Let's Encrypt cannot issue for localhost)"
 
-      - name: Wait for the demo seed's background scoring to finish
+      - name: Check the admin seed (no synthetic patients on the live site)
         run: |
-          for i in $(seq 1 120); do
-            if infra/aws/compose.sh logs api 2>/dev/null | grep -q 'backfilled demo predictions'; then
-              n="$(infra/aws/compose.sh logs api | grep 'backfilled demo predictions' | grep -o '"predictions":[0-9]*' | head -1)"
-              echo "::notice title=seed::synthetic demo seeded and scored through the fusion models ($n)"; exit 0
+          for i in $(seq 1 40); do
+            if infra/aws/compose.sh logs api 2>/dev/null | grep -q 'seeded the admin account'; then
+              echo "::notice title=seed::admin seeded; no synthetic patients"; exit 0
             fi
-            sleep 15
+            sleep 3
           done
-          echo "::warning title=seed::backfill did not finish within 30 min"
+          echo "::error title=seed::the admin was not seeded"; exit 1
 
       - name: Measurements
         if: always()

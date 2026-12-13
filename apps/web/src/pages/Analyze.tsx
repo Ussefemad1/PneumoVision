@@ -1,4 +1,4 @@
-import type { AnalyzeResponse, StayDetail, Task } from '@pneumovision/shared';
+import type { AnalyzeResponse, StayDetail, Task, WardDashboard } from '@pneumovision/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -6,7 +6,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api, apiErrorCode, apiErrorMessage, getData } from '../lib/api.js';
 import { cn } from '../lib/cn.js';
 import { getSocket } from '../lib/socket.js';
-import { Button, Card } from '../components/ui.jsx';
+import { Button, Card, SkeletonRows } from '../components/ui.jsx';
 import { CxrDrop, cxrProblem } from '../features/analyze/CxrDrop.jsx';
 import { gridPayload, rowErrors, type GridRow } from '../features/analyze/ehr.js';
 import {
@@ -89,7 +89,8 @@ export function AnalyzePage() {
   }
   if (ehrFromCsv && csvHasErrors(csv)) problems.push('Fix the EHR CSV errors or remove it.');
   if (notes.some((n) => n.error || noteTooLong(n))) problems.push('Fix the note errors.');
-  if (stayId && stay.isError) problems.push('The requested stay could not be loaded.');
+  if (!stayId) problems.push('Choose the patient this analysis is for.');
+  if (stayId && stay.isError) problems.push('The patient could not be loaded.');
 
   const noModality = !hasEhr && !hasCxr && sendable.length === 0;
   const busy = phase !== 'idle';
@@ -164,9 +165,9 @@ export function AnalyzePage() {
         <h1 className="mt-2 text-[28px] font-bold tracking-[-0.02em] text-ink">New analysis</h1>
       </div>
 
-      {stayId && (
+      {stayId ? (
         <div role="status" className="note-info px-4 py-3 text-sm">
-          {stay.isLoading && 'Loading stay…'}
+          {stay.isLoading && 'Loading patient…'}
           {stay.isError && (
             <span className="text-status-ink-critical">{apiErrorMessage(stay.error)}</span>
           )}
@@ -175,11 +176,13 @@ export function AnalyzePage() {
               Patient <span className="font-medium">{stay.data.patient.pseudoId}</span> ·{' '}
               {stay.data.ward} · bed {stay.data.bedLabel}{' '}
               <Link to="/analyze/new" className="ml-2 underline">
-                Remove
+                Change patient
               </Link>
             </>
           )}
         </div>
+      ) : (
+        <PatientPicker onPick={(id) => void navigate(`/analyze/new?stayId=${id}`)} />
       )}
 
       <ol className="flex flex-wrap items-center gap-2">
@@ -349,7 +352,59 @@ function SourceBadge({ present }: { present: boolean }) {
     </span>
   ) : (
     <span className="badge-off rounded-full px-2.5">
-      <span aria-hidden="true">–</span>Missing · optional
+      <span aria-hidden="true">✕</span>Missing · optional
     </span>
+  );
+}
+
+/**
+ * Every analysis belongs to a patient: without one in the URL, the page asks
+ * which of the doctor's patients it is for, or sends them to add a new one.
+ */
+function PatientPicker({ onPick }: { onPick: (stayId: string) => void }) {
+  const patients = useQuery({
+    queryKey: ['dashboard', { ward: '' }],
+    queryFn: () => getData<WardDashboard>('/dashboard/ward'),
+  });
+  const rows = patients.data?.rows ?? [];
+  return (
+    <Card
+      title="Patient"
+      subtitle="Each analysis is saved under a patient, so you can follow them over time."
+    >
+      {patients.isLoading ? (
+        <SkeletonRows rows={1} />
+      ) : rows.length === 0 ? (
+        <p className="text-sm text-ink-secondary">
+          You have no patients yet.{' '}
+          <Link to="/patients?add=1" className="font-semibold text-accent-ink underline">
+            Add a patient
+          </Link>{' '}
+          first.
+        </p>
+      ) : (
+        <div className="flex flex-wrap items-center gap-3">
+          <select
+            aria-label="Choose a patient"
+            defaultValue=""
+            onChange={(e) => e.target.value && onPick(e.target.value)}
+            className="field-input min-w-[260px]"
+          >
+            <option value="" disabled>
+              Choose a patient…
+            </option>
+            {rows.map((r) => (
+              <option key={r.stayId} value={r.stayId}>
+                {r.pseudoId} · {r.ward} · bed {r.bedLabel}
+              </option>
+            ))}
+          </select>
+          <span className="text-sm text-ink-muted">or</span>
+          <Link to="/patients?add=1" className="text-sm font-semibold text-accent-ink underline">
+            Add a new patient
+          </Link>
+        </div>
+      )}
+    </Card>
   );
 }

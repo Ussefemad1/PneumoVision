@@ -484,3 +484,20 @@ export async function clearDemoData(): Promise<void> {
 }
 
 export { PLANS as DEMO_STAY_PLANS };
+
+/**
+ * The live site's seed: the bootstrap admin only, created once if no account
+ * has that email. No synthetic patients: doctors add their own.
+ */
+export async function seedAdmin(env: Env, logger: Logger): Promise<boolean> {
+  if (!env.SEED_ADMIN_PASSWORD) return false;
+  if (await UserModel.exists({ email: env.SEED_ADMIN_EMAIL.toLowerCase() })) return false;
+  await UserModel.create({
+    email: env.SEED_ADMIN_EMAIL,
+    passwordHash: await hashPassword(env.SEED_ADMIN_PASSWORD),
+    name: 'Administrator',
+    role: 'admin',
+  });
+  logger.info('seeded the admin account');
+  return true;
+}

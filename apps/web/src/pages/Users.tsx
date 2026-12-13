@@ -30,7 +30,7 @@ export function UsersPage() {
   const refresh = () => void queryClient.invalidateQueries({ queryKey: ['users'] });
 
   const update = useMutation({
-    mutationFn: (vars: { id: string; body: Partial<Pick<UserAccount, 'role' | 'isActive'>> }) =>
+    mutationFn: (vars: { id: string; body: Partial<Pick<UserAccount, 'isActive'>> }) =>
       patchData<UserAccount>(`/users/${vars.id}`, vars.body),
     onSuccess: () => {
       setActionError(null);
@@ -57,7 +57,7 @@ export function UsersPage() {
       <header>
         <h1 className="text-[28px] font-bold tracking-[-0.02em] text-ink">Users</h1>
         <p className="mt-1.5 text-ink-secondary">
-          Who can sign in, and as what. Doctors do the clinical work; admins manage the site.
+          Who can sign in. Doctors do the clinical work; the admin manages the site.
         </p>
       </header>
 
@@ -65,7 +65,7 @@ export function UsersPage() {
 
       <AddUser
         onCreated={(data) => {
-          setIssued({ title: `${ROLE_LABEL[data.user.role]} account created`, data });
+          setIssued({ title: `Doctor account created for ${data.user.name}`, data });
           refresh();
         }}
       />
@@ -115,18 +115,7 @@ export function UsersPage() {
                         <div className="text-xs text-ink-secondary">{u.email}</div>
                       </td>
                       <td className="px-3.5 py-3">
-                        <select
-                          aria-label={`Role of ${u.name}`}
-                          value={u.role}
-                          disabled={self || update.isPending}
-                          onChange={(e) =>
-                            update.mutate({ id: u.id, body: { role: e.target.value as Role } })
-                          }
-                          className="field-input h-9 w-auto"
-                        >
-                          <option value="doctor">Doctor</option>
-                          <option value="admin">Admin</option>
-                        </select>
+                        <span className="text-ink-secondary">{ROLE_LABEL[u.role]}</span>
                       </td>
                       <td className="px-3.5 py-3">
                         <span
@@ -192,11 +181,11 @@ export function UsersPage() {
 }
 
 function AddUser({ onCreated }: { onCreated: (data: UserWithPassword) => void }) {
-  const [form, setForm] = useState<CreateUserRequest>({ name: '', email: '', role: 'doctor' });
+  const [form, setForm] = useState<CreateUserRequest>({ name: '', email: '' });
   const create = useMutation({
     mutationFn: (body: CreateUserRequest) => postData<UserWithPassword>('/users', body),
     onSuccess: (data) => {
-      setForm({ name: '', email: '', role: 'doctor' });
+      setForm({ name: '', email: '' });
       onCreated(data);
     },
   });
@@ -207,10 +196,10 @@ function AddUser({ onCreated }: { onCreated: (data: UserWithPassword) => void })
   };
 
   return (
-    <Card title="Add a user" subtitle="A password is generated and shown once.">
+    <Card title="Add a doctor" subtitle="A password is generated and shown once.">
       <form
         onSubmit={onSubmit}
-        className="grid items-end gap-3.5 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_220px_auto]"
+        className="grid items-end gap-3.5 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"
       >
         <label className="flex flex-col gap-1.5 text-[13px] font-semibold text-ink">
           Full name
@@ -234,17 +223,6 @@ function AddUser({ onCreated }: { onCreated: (data: UserWithPassword) => void })
             className="field-input w-full text-sm font-normal"
           />
         </label>
-        <label className="flex flex-col gap-1.5 text-[13px] font-semibold text-ink">
-          Role
-          <select
-            value={form.role}
-            onChange={(e) => setForm({ ...form, role: e.target.value as Role })}
-            className="field-input w-full font-normal"
-          >
-            <option value="doctor">Doctor — clinical work</option>
-            <option value="admin">Admin — manages the site</option>
-          </select>
-        </label>
         <Button
           type="submit"
           variant="primary"
@@ -252,7 +230,7 @@ function AddUser({ onCreated }: { onCreated: (data: UserWithPassword) => void })
           className="h-[44px] whitespace-nowrap"
         >
           <Icon name="plus" size={16} strokeWidth={2} />
-          {create.isPending ? 'Adding…' : 'Add user'}
+          {create.isPending ? 'Adding…' : 'Add doctor'}
         </Button>
       </form>
       {create.error && (

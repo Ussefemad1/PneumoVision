@@ -206,7 +206,7 @@ function EhrGrid({ rows, onRows }: { rows: GridRow[]; onRows: (rows: GridRow[]) 
                             onChange={(e) => setCell(row.id, variable, e.target.value)}
                             className={cn(common, 'w-28')}
                           >
-                            <option value="">—</option>
+                            <option value="">Not charted</option>
                             {(EHR_CATEGORICAL_VALUES[variable] ?? []).map((opt) => (
                               <option key={opt} value={opt}>
                                 {opt}
@@ -336,7 +336,7 @@ function EhrCsv({ csv, onCsv }: { csv: CsvState | null; onCsv: (csv: CsvState | 
                         <td className="px-2 py-1">Line {row.line}</td>
                         <td className="px-2 py-1">
                           {row.time === null
-                            ? '—'
+                            ? 'No time'
                             : 'hour' in row.time
                               ? hourLabel(row.time.hour)
                               : row.time.ts}

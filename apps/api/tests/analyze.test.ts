@@ -532,7 +532,7 @@ describe('GET /analyses', () => {
     expect(oldest.pseudoId).toBe(patient!.pseudoId);
   });
 
-  it('leaves out runs attached to an admitted stay', async () => {
+  it("lists runs on a doctor's own patient, with that patient's id", async () => {
     const stay = await StayModel.create({
       patientId: new mongoose.Types.ObjectId(),
       ward: 'MICU',
@@ -544,8 +544,8 @@ describe('GET /analyses', () => {
     await predictionFor(await runNote().field('stayId', String(stay._id)));
 
     const res = await request(app).get('/api/v1/analyses').set('Cookie', cookie);
-    expect(res.body.data).toEqual([]);
-    expect(res.body.meta.total).toBe(0);
+    expect(res.body.meta.total).toBe(1);
+    expect(res.body.data[0].stayId).toBe(String(stay._id));
   });
 
   it('shows each user only their own runs', async () => {

@@ -5,7 +5,7 @@
  * decimal, everywhere, so two numbers on screen are always comparable.
  */
 
-export function percent(value: number | null | undefined, dash = '—'): string {
+export function percent(value: number | null | undefined, dash = 'N/A'): string {
   if (value === null || value === undefined || Number.isNaN(value)) return dash;
   return `${(value * 100).toFixed(1)}%`;
 }
@@ -40,6 +40,6 @@ export function relativeTime(iso: string | null): string {
 }
 
 export function durationMs(ms: number | null): string {
-  if (ms === null) return '—';
+  if (ms === null) return 'N/A';
   return ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(2)} s`;
 }

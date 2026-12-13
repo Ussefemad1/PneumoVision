@@ -164,7 +164,7 @@ export function ReplayPage() {
               <option value="">Select a stay…</option>
               {dashboard?.rows.map((row) => (
                 <option key={row.stayId} value={row.stayId}>
-                  {row.pseudoId} — {row.ward} {row.bedLabel} ({percent(row.mortality)})
+                  {row.pseudoId}, {row.ward} {row.bedLabel} ({percent(row.mortality)})
                 </option>
               ))}
             </select>

@@ -279,7 +279,7 @@ export function PredictionReportPage() {
                       </div>
                     </div>
                   ) : (
-                    <span className="text-xs text-ink-muted">— missing</span>
+                    <span className="text-xs text-ink-muted">Missing</span>
                   )}
                 </li>
               );
@@ -527,7 +527,7 @@ function FusionInternalsTable({ internals }: { internals: FusionInternals }) {
   return (
     <section className="mt-3">
       <h3 className="text-xs font-semibold uppercase tracking-wide text-ink">
-        Inside the MedPatch fusion (late-fusion votes — not probabilities)
+        Inside the MedPatch fusion (late-fusion votes, not probabilities)
       </h3>
       <p className="mt-1">
         These feed the late fusion and are trained only through its weighted sum, so their scale is

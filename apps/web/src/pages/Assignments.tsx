@@ -2,15 +2,8 @@ import type { StayAssignment, UserAccount } from '@pneumovision/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
-import { apiErrorMessage, getData, patchData, postData } from '../lib/api.js';
-import {
-  Button,
-  Card,
-  EmptyState,
-  ErrorState,
-  Segmented,
-  SkeletonRows,
-} from '../components/ui.jsx';
+import { apiErrorMessage, getData, patchData } from '../lib/api.js';
+import { Card, EmptyState, ErrorState, Segmented, SkeletonRows } from '../components/ui.jsx';
 
 /**
  * Admin only: which doctor each ward patient belongs to. A doctor sees only
@@ -40,11 +33,6 @@ export function AssignmentsPage() {
     onSuccess: onSaved,
     onError: (err) => setError(apiErrorMessage(err)),
   });
-  const spread = useMutation({
-    mutationFn: () => postData<StayAssignment[]>('/assignments/distribute'),
-    onSuccess: onSaved,
-    onError: (err) => setError(apiErrorMessage(err)),
-  });
 
   const all = assignments.data ?? [];
   const rows = filter === 'unassigned' ? all.filter((a) => a.doctor === null) : all;
@@ -60,23 +48,9 @@ export function AssignmentsPage() {
         <div>
           <h1 className="text-[28px] font-bold tracking-[-0.02em] text-ink">Assign patients</h1>
           <p className="mt-1.5 text-ink-secondary">
-            Each doctor sees only the patients assigned to them.
+            Each doctor sees only their own patients. Move a patient to another doctor here.
           </p>
         </div>
-        <Button
-          variant="primary"
-          disabled={spread.isPending || doctors.length === 0 || all.length === 0}
-          onClick={() => {
-            if (
-              window.confirm(
-                `Spread all ${all.length} ward patients evenly across ${doctors.length} doctors? This replaces the current assignments.`,
-              )
-            )
-              spread.mutate();
-          }}
-        >
-          Spread evenly across doctors
-        </Button>
       </header>
 
       {perDoctor.length > 0 && (

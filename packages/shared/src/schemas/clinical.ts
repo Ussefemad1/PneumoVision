@@ -44,11 +44,11 @@ export const userAccount = z.object({
 });
 export type UserAccount = z.infer<typeof userAccount>;
 
+/** Admins add doctors only; an admin account cannot be created or promoted. */
 export const createUserRequest = z
   .object({
     email: z.string().trim().toLowerCase().email().max(254),
     name: z.string().trim().min(2).max(120),
-    role: roleSchema,
   })
   .strict();
 export type CreateUserRequest = z.infer<typeof createUserRequest>;
@@ -56,7 +56,6 @@ export type CreateUserRequest = z.infer<typeof createUserRequest>;
 export const updateUserRequest = z
   .object({
     name: z.string().trim().min(2).max(120).optional(),
-    role: roleSchema.optional(),
     isActive: z.boolean().optional(),
   })
   .strict()
@@ -244,3 +243,19 @@ export type StayAssignment = z.infer<typeof stayAssignment>;
 
 export const assignStayRequest = z.object({ doctorId: objectId.nullable() }).strict();
 export type AssignStayRequest = z.infer<typeof assignStayRequest>;
+
+// ── Adding a patient (doctor) ───────────────────────────────────────────────
+
+/** A doctor admits a patient; the id is generated, nothing identifying is asked. */
+export const createPatientRequest = z
+  .object({
+    age: z.number().int().min(0).max(120),
+    sex: z.enum(['M', 'F']),
+    ward: z.string().trim().min(1).max(40),
+    bedLabel: z.string().trim().min(1).max(20),
+  })
+  .strict();
+export type CreatePatientRequest = z.infer<typeof createPatientRequest>;
+
+export const createdPatient = z.object({ stayId: objectId, pseudoId });
+export type CreatedPatient = z.infer<typeof createdPatient>;

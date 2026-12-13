@@ -1,13 +1,20 @@
-import type { WardDashboard } from '@pneumovision/shared';
-import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import type { CreatedPatient, CreatePatientRequest, WardDashboard } from '@pneumovision/shared';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState, type FormEvent } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 
-import { apiErrorMessage, getData } from '../lib/api.js';
-import { percent, relativeTime } from '../lib/format.js';
+import { apiErrorMessage, getData, postData } from '../lib/api.js';
+import { relativeTime } from '../lib/format.js';
 import { Icon } from '../components/icons.jsx';
 import { ModalityBadges, RiskBadge } from '../components/risk.jsx';
-import { Card, EmptyState, ErrorState, Segmented, SkeletonRows } from '../components/ui.jsx';
+import {
+  Button,
+  Card,
+  EmptyState,
+  ErrorState,
+  Segmented,
+  SkeletonRows,
+} from '../components/ui.jsx';
 
 /**
  * Every stay, as a roster rather than a triage board.
@@ -21,6 +28,14 @@ import { Card, EmptyState, ErrorState, Segmented, SkeletonRows } from '../compon
 export function PatientsPage() {
   const [ward, setWard] = useState<string>('');
   const [query, setQuery] = useState('');
+  const [params, setParams] = useSearchParams();
+  const adding = params.get('add') === '1';
+  const setAdding = (open: boolean) => {
+    const next = new URLSearchParams(params);
+    if (open) next.set('add', '1');
+    else next.delete('add');
+    setParams(next);
+  };
 
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['dashboard', { ward }],
@@ -44,12 +59,23 @@ export function PatientsPage() {
 
   return (
     <div className="flex flex-col gap-[22px]">
-      <header>
-        <h1 className="text-[28px] font-bold tracking-[-0.02em] text-ink">Patients</h1>
-        <p className="mt-1.5 text-ink-secondary">
-          {all.length} {all.length === 1 ? 'patient' : 'patients'} with an active ICU stay.
-        </p>
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-[28px] font-bold tracking-[-0.02em] text-ink">Patients</h1>
+          <p className="mt-1.5 text-ink-secondary">
+            Your {all.length} {all.length === 1 ? 'patient' : 'patients'}. Open one to see every
+            analysis run on them, or to run a new one.
+          </p>
+        </div>
+        {!adding && (
+          <Button variant="primary" onClick={() => setAdding(true)}>
+            <Icon name="plus" size={16} strokeWidth={2} />
+            Add patient
+          </Button>
+        )}
       </header>
+
+      {adding && <AddPatient onCancel={() => setAdding(false)} />}
 
       <Card bodyClassName="p-0">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline px-5 py-4">
@@ -81,8 +107,12 @@ export function PatientsPage() {
         ) : rows.length === 0 ? (
           <EmptyState
             icon="○"
-            title={all.length ? 'No patients match this search' : 'No active stays'}
-            description={all.length ? 'Try a different id, ward or bed.' : undefined}
+            title={all.length ? 'No patients match this search' : 'No patients yet'}
+            description={
+              all.length
+                ? 'Try a different id, ward or bed.'
+                : 'Add a patient, then run analyses on them from their page.'
+            }
           />
         ) : (
           <div className="w-full min-w-0 overflow-x-auto">
@@ -97,8 +127,9 @@ export function PatientsPage() {
                     'Pneumonia',
                     'Sources',
                     'Last scored',
-                  ].map((heading) => (
-                    <th key={heading}>{heading}</th>
+                    '',
+                  ].map((heading, i) => (
+                    <th key={heading || `spacer-${i}`}>{heading}</th>
                   ))}
                 </tr>
               </thead>
@@ -123,12 +154,22 @@ export function PatientsPage() {
                     <td className="px-3.5 py-3">
                       <RiskBadge probability={row.mortality} />
                     </td>
-                    <td className="tnum px-3.5 py-3 text-ink">{percent(row.pneumonia)}</td>
+                    <td className="px-3.5 py-3">
+                      <RiskBadge probability={row.pneumonia} />
+                    </td>
                     <td className="px-3.5 py-3">
                       <ModalityBadges availability={row.availability} />
                     </td>
-                    <td className="whitespace-nowrap px-3.5 py-3 pr-5 text-xs text-ink-secondary">
-                      {relativeTime(row.lastScoredAt)}
+                    <td className="whitespace-nowrap px-3.5 py-3 text-xs text-ink-secondary">
+                      {row.lastScoredAt ? relativeTime(row.lastScoredAt) : 'No analyses yet'}
+                    </td>
+                    <td className="whitespace-nowrap px-3.5 py-3 pr-5 text-right">
+                      <Link
+                        to={`/analyze/new?stayId=${row.stayId}`}
+                        className="text-xs font-semibold text-accent-ink hover:underline"
+                      >
+                        New analysis →
+                      </Link>
                     </td>
                   </tr>
                 ))}
@@ -138,5 +179,102 @@ export function PatientsPage() {
         )}
       </Card>
     </div>
+  );
+}
+
+/** Admits a patient under the signed-in doctor, then opens their page. */
+function AddPatient({ onCancel }: { onCancel: () => void }) {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [age, setAge] = useState('');
+  const [sex, setSex] = useState<'M' | 'F' | ''>('');
+  const [ward, setWard] = useState('');
+  const [bed, setBed] = useState('');
+  const create = useMutation({
+    mutationFn: (body: CreatePatientRequest) => postData<CreatedPatient>('/patients', body),
+    onSuccess: (data) => {
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      void navigate(`/stays/${data.stayId}`);
+    },
+  });
+  const onSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    if (sex === '') return;
+    create.mutate({ age: Number(age), sex, ward: ward.trim(), bedLabel: bed.trim() });
+  };
+  const label = 'flex flex-col gap-1.5 text-[13px] font-semibold text-ink';
+  return (
+    <Card
+      title="Add patient"
+      subtitle="An anonymous patient id is generated. Do not enter names or record numbers."
+    >
+      <form
+        onSubmit={onSubmit}
+        className="grid items-end gap-3.5 sm:grid-cols-2 lg:grid-cols-[110px_130px_minmax(0,1fr)_140px_auto]"
+      >
+        <label className={label}>
+          Age
+          <input
+            required
+            type="number"
+            min={0}
+            max={120}
+            value={age}
+            onChange={(e) => setAge(e.target.value)}
+            className="field-input w-full font-normal"
+          />
+        </label>
+        <label className={label}>
+          Sex
+          <select
+            required
+            value={sex}
+            onChange={(e) => setSex(e.target.value as 'M' | 'F' | '')}
+            className="field-input w-full font-normal"
+          >
+            <option value="" disabled>
+              Choose
+            </option>
+            <option value="F">Female</option>
+            <option value="M">Male</option>
+          </select>
+        </label>
+        <label className={label}>
+          Ward
+          <input
+            required
+            maxLength={40}
+            placeholder="ICU-A"
+            value={ward}
+            onChange={(e) => setWard(e.target.value)}
+            className="field-input w-full font-normal"
+          />
+        </label>
+        <label className={label}>
+          Bed
+          <input
+            required
+            maxLength={20}
+            placeholder="12"
+            value={bed}
+            onChange={(e) => setBed(e.target.value)}
+            className="field-input w-full font-normal"
+          />
+        </label>
+        <div className="flex gap-2">
+          <Button type="submit" variant="primary" disabled={create.isPending} className="h-[44px]">
+            {create.isPending ? 'Adding…' : 'Add patient'}
+          </Button>
+          <Button type="button" variant="ghost" onClick={onCancel} className="h-[44px]">
+            Cancel
+          </Button>
+        </div>
+      </form>
+      {create.error && (
+        <p role="alert" className="note-critical mt-3 px-3 py-2 text-xs">
+          {apiErrorMessage(create.error)}
+        </p>
+      )}
+    </Card>
   );
 }

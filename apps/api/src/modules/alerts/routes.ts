@@ -74,8 +74,8 @@ export function alertRoutes(bus: RealtimeBus): Router {
             ...serializeAlert(a),
             stay: stayById.get(String(a.stayId)) ?? {
               id: String(a.stayId),
-              ward: '—',
-              bedLabel: '—',
+              ward: 'Unknown',
+              bedLabel: 'Unknown',
               pseudoId: 'unknown',
             },
           })),

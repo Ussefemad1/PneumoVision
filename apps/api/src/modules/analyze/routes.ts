@@ -332,7 +332,7 @@ export function analyzeRoutes(
       res.status(429).json({
         error: {
           code: 'RATE_LIMITED',
-          message: `At most ${rateLimitPerMinute} analyses per minute — try again shortly`,
+          message: `At most ${rateLimitPerMinute} analyses per minute. Try again shortly.`,
           requestId: req.requestId,
         },
       });
@@ -470,12 +470,9 @@ export function analyzeRoutes(
   );
 
   /**
-   * `GET /analyses` — ad-hoc runs, newest first: the current user's own, or
-   * everyone's for an admin.
-   *
-   * Ad-hoc stays are hidden from the ward dashboard, so without this list a
-   * report is lost as soon as the user navigates away from it. Runs attached
-   * to an existing stay (`?stayId=`) live on that stay's Predictions tab.
+   * `GET /analyses`: every run a doctor requested, newest first (their own,
+   * or every doctor's for an admin). Each names its patient; a patient's own
+   * runs are also on that patient's page.
    */
   router.get(
     '/analyses',
@@ -483,7 +480,9 @@ export function analyzeRoutes(
     asyncHandler(async (req, res) => {
       const { page, limit } = paginationQuery.parse(req.query);
       const scope =
-        req.user!.role === 'admin' ? {} : { requestedBy: new Types.ObjectId(req.user!.id) };
+        req.user!.role === 'admin'
+          ? { requestedBy: { $ne: null } }
+          : { requestedBy: new Types.ObjectId(req.user!.id) };
 
       const [facet] = await PredictionModel.aggregate<{
         items: {
@@ -513,7 +512,6 @@ export function analyzeRoutes(
           },
         },
         { $unwind: '$stay' },
-        { $match: { 'stay.status': 'adhoc' } },
         { $sort: { createdAt: -1, _id: -1 } },
         {
           $facet: {
@@ -548,7 +546,7 @@ export function analyzeRoutes(
       const items: AnalysisSummary[] = (facet?.items ?? []).map((doc) => ({
         predictionId: String(doc._id),
         stayId: String(doc.stayId),
-        pseudoId: doc.patient[0]?.pseudoId ?? '—',
+        pseudoId: doc.patient[0]?.pseudoId ?? 'Unknown',
         task: doc.task,
         status: doc.status,
         probability: doc.result?.probability ?? null,

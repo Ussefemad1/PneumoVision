@@ -104,7 +104,7 @@ export function StayPage() {
                 : 'border-transparent text-ink-secondary hover:text-ink',
             )}
           >
-            {item}
+            {item === 'predictions' ? 'Analyses' : item}
           </button>
         ))}
       </nav>
@@ -146,7 +146,14 @@ function StayHeader({ stay }: { stay: StayDetail }) {
           )}
         </div>
 
-        <dl className="flex flex-wrap items-start gap-6">
+        <Link
+          to={`/analyze/new?stayId=${stay.id}`}
+          className="order-last inline-flex h-11 items-center gap-2 rounded-control bg-accent px-4 text-sm font-semibold text-accent-on transition hover:brightness-110 min-[900px]:order-none"
+        >
+          New analysis for this patient
+        </Link>
+
+        <dl className="flex w-full flex-wrap items-start gap-6">
           <Field label={adhoc ? 'Created' : 'Admitted'}>{shortDateTime(stay.admittedAt)}</Field>
           {!adhoc && (
             <Field label="Open alerts">
@@ -652,7 +659,7 @@ function PredictionsTab({ stayId }: { stayId: string }) {
                   </span>
                 </td>
                 <td className="tnum px-4 py-2 text-xs text-ink-muted">
-                  {prediction.latencyMs === null ? '—' : `${prediction.latencyMs} ms`}
+                  {prediction.latencyMs === null ? 'N/A' : `${prediction.latencyMs} ms`}
                 </td>
                 <td className="px-4 py-2 text-right">
                   {prediction.status === 'done' && (

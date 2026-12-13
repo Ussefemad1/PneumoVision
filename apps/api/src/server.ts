@@ -8,7 +8,7 @@ import { MONGO_BINARY_VERSION, MONGO_DOWNLOAD_DIR } from './config/mongoBinary.j
 import { connectMongo, disconnectMongo, mongoReady, syncIndexes } from './db/connect.js';
 import './db/models.js';
 import { backfillPredictions } from './demo/backfill.js';
-import { seedDemoData } from './demo/seed.js';
+import { seedAdmin, seedDemoData } from './demo/seed.js';
 import { activityRoutes } from './modules/activity/routes.js';
 import { assignmentRoutes, assignUnownedStays } from './modules/users/assignments.js';
 import { migrateRetiredRoles } from './modules/users/migrate.js';
@@ -119,11 +119,11 @@ async function main(): Promise<void> {
   if (!env.DEMO_MODE && env.SEED_DEMO_DATA) {
     void (async () => {
       try {
-        await seedDemoData(env, logger);
-        await assignUnownedStays(logger);
-        await backfillPredictions(predictions, logger);
+        // The live site: the admin only. Synthetic patients are for local demo
+        // mode (DEMO_MODE), never the deployment.
+        await seedAdmin(env, logger);
       } catch (err) {
-        logger.error({ err }, 'demo seed failed');
+        logger.error({ err }, 'admin seed failed');
       }
     })();
   }

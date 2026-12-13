@@ -83,7 +83,7 @@ function useRouteAnnouncement(mainRef: RefObject<HTMLElement | null>) {
 /** Up to two initials, for the avatar. Falls back to a dash, never empty. */
 function initials(name: string | undefined): string {
   const parts = (name ?? '').trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return '—';
+  if (parts.length === 0) return '?';
   return parts
     .slice(0, 2)
     .map((p) => p[0]?.toUpperCase() ?? '')
