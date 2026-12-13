@@ -51,7 +51,7 @@ export function Button({
         'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2',
         'focus-visible:outline-accent',
         'disabled:cursor-not-allowed disabled:opacity-50',
-        size === 'sm' ? 'px-2.5 py-1 text-xs' : 'px-3.5 py-2 text-sm',
+        size === 'sm' ? 'min-h-8 px-2.5 py-1.5 text-xs' : 'min-h-10 px-3.5 py-2 text-sm',
         variant === 'primary' &&
           'bg-accent text-accent-on hover:brightness-110 active:brightness-95',
         variant === 'secondary' &&
@@ -162,7 +162,7 @@ export function Chip({
 export function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="min-w-0">
-      <dt className="text-[11px] uppercase tracking-wide text-ink-muted">{label}</dt>
+      <dt className="text-xs uppercase tracking-wide text-ink-muted">{label}</dt>
       <dd className="mt-0.5 truncate text-sm text-ink">{children}</dd>
     </div>
   );

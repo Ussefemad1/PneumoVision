@@ -208,7 +208,7 @@ export function ReplayPage() {
             </div>
             <div className="h-2 overflow-hidden rounded-full bg-softer">
               <div
-                className="h-full rounded-full bg-accent transition-all"
+                className="h-full rounded-full bg-accent transition-[width] duration-300 ease-out motion-reduce:transition-none"
                 style={{ width: `${Math.min(100, progress * 100)}%` }}
               />
             </div>
@@ -274,7 +274,7 @@ export function ReplayPage() {
                         index === 0 && 'border-accent bg-softer',
                       )}
                     >
-                      <div className="mb-1 text-[11px] font-medium text-ink-muted">
+                      <div className="mb-1 text-xs font-medium text-ink-muted">
                         {timeOnly(tick.ts)}
                       </div>
                       <dl className="grid grid-cols-2 gap-x-3 gap-y-1">
@@ -283,7 +283,7 @@ export function ReplayPage() {
                           if (value === null || value === undefined) return null;
                           return (
                             <div key={key} className="flex items-baseline justify-between gap-2">
-                              <dt className="truncate text-[11px] text-ink-muted">
+                              <dt className="truncate text-xs text-ink-muted">
                                 {key.replace(' blood pressure', ' BP')}
                               </dt>
                               <dd className="tnum text-xs font-medium text-ink">{String(value)}</dd>
@@ -315,7 +315,7 @@ export function ReplayPage() {
               </span>
               <div className="min-w-0 flex-1">
                 <div className="text-xs font-semibold text-ink">{info.label} alert</div>
-                <div className="mt-0.5 text-[11px] text-ink-secondary">{toast.rule}</div>
+                <div className="mt-0.5 text-xs text-ink-secondary">{toast.rule}</div>
               </div>
               <span className="tnum text-xs font-medium text-ink">{percent(toast.value)}</span>
             </div>

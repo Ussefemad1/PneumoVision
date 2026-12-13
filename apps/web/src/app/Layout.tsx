@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { useEffect, useRef, useState, type RefObject } from 'react';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 
 import { getData } from '../lib/api.js';
@@ -27,6 +27,48 @@ const NAV: { to: string; label: string; icon: IconName; end?: boolean | undefine
   { to: '/models', label: 'Models', icon: 'chart' },
 ];
 
+/** Browser-tab title per route, so a page change is announced and history entries are distinct. */
+const PAGE_TITLES: [RegExp, string][] = [
+  [/^\/$/, 'Ward overview'],
+  [/^\/patients/, 'Patients'],
+  [/^\/analyze\/new/, 'New analysis'],
+  [/^\/analyze/, 'Analyses'],
+  [/^\/alerts/, 'Alerts'],
+  [/^\/models/, 'Models'],
+  [/^\/replay/, 'ICU Replay'],
+  [/^\/stays\//, 'Patient stay'],
+  [/^\/predictions\//, 'Prediction report'],
+];
+
+export function pageTitle(pathname: string): string {
+  const hit = PAGE_TITLES.find(([re]) => re.test(pathname));
+  return hit ? `${hit[1]} · PneumoVision` : 'PneumoVision';
+}
+
+/**
+ * On every route change after the first: set the tab title and move keyboard
+ * focus to the new page's heading (or <main> while it is still loading), so
+ * screen-reader users hear that the page changed and keyboard users do not
+ * stay stranded in the sidebar.
+ */
+function useRouteAnnouncement(mainRef: RefObject<HTMLElement | null>) {
+  const { pathname } = useLocation();
+  const first = useRef(true);
+  useEffect(() => {
+    document.title = pageTitle(pathname);
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    const main = mainRef.current;
+    if (!main) return;
+    const heading = main.querySelector<HTMLElement>('h1');
+    const target = heading ?? main;
+    if (heading && !heading.hasAttribute('tabindex')) heading.setAttribute('tabindex', '-1');
+    target.focus({ preventScroll: false });
+  }, [pathname, mainRef]);
+}
+
 /** Up to two initials, for the avatar. Falls back to a dash, never empty. */
 function initials(name: string | undefined): string {
   const parts = (name ?? '').trim().split(/\s+/).filter(Boolean);
@@ -46,6 +88,8 @@ export function Layout() {
     refetchInterval: 30_000,
   });
   const alertCount = openAlerts?.length ?? 0;
+  const mainRef = useRef<HTMLElement>(null);
+  useRouteAnnouncement(mainRef);
 
   const navClass = ({ isActive }: { isActive: boolean }) =>
     cn(
@@ -57,6 +101,12 @@ export function Layout() {
 
   return (
     <div className="flex min-h-screen flex-col min-[900px]:flex-row">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-control focus:bg-surface-1 focus:px-4 focus:py-2.5 focus:text-sm focus:font-semibold focus:text-ink focus:shadow-card focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-[var(--accent)]"
+      >
+        Skip to main content
+      </a>
       <nav
         aria-label="Main"
         className={cn(
@@ -81,7 +131,7 @@ export function Layout() {
             <span className="block text-[17px] font-extrabold tracking-[-0.02em] text-sidebar-ink">
               <Wordmark tone="muted" />
             </span>
-            <span className="block text-[11px] text-sidebar-muted">Clinical decision support</span>
+            <span className="block text-xs text-sidebar-muted">Clinical decision support</span>
           </span>
         </button>
 
@@ -103,7 +153,7 @@ export function Layout() {
               <Icon name={item.icon} />
               <span className="min-[900px]:flex-1">{item.label}</span>
               {item.to === '/alerts' && alertCount > 0 && (
-                <span className="tnum flex h-5 min-w-[22px] items-center justify-center rounded-full bg-status-critical px-1.5 text-[11px] font-bold text-white">
+                <span className="tnum flex h-5 min-w-[22px] items-center justify-center rounded-full bg-status-critical px-1.5 text-xs font-bold text-white">
                   {alertCount}
                 </span>
               )}
@@ -124,7 +174,7 @@ export function Layout() {
           <NavLink to="/replay" className={navClass}>
             <Icon name="play" />
             <span className="min-[900px]:flex-1">ICU Replay</span>
-            <span className="rounded-md bg-sidebar-active px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-sidebar-ink">
+            <span className="rounded-md bg-sidebar-active px-1.5 py-0.5 text-xs font-semibold uppercase tracking-[0.06em] text-sidebar-ink">
               Demo
             </span>
           </NavLink>
@@ -138,7 +188,12 @@ export function Layout() {
         />
       </nav>
 
-      <main className="flex w-full min-w-0 max-w-[1440px] flex-1 flex-col gap-[22px] px-4 py-6 min-[900px]:px-10 min-[900px]:py-7">
+      <main
+        id="main"
+        ref={mainRef}
+        tabIndex={-1}
+        className="flex w-full min-w-0 max-w-[1440px] flex-1 flex-col gap-[22px] px-4 py-6 min-[900px]:px-10 min-[900px]:py-7 focus:outline-none"
+      >
         <DisclaimerScope>
           {(hasPageDisclaimer) => (
             <>
@@ -227,7 +282,7 @@ function UserCard({
             <span className="block truncate text-[13px] font-semibold text-sidebar-ink">
               {name}
             </span>
-            <span className="block truncate text-[11px] capitalize text-sidebar-muted">{role}</span>
+            <span className="block truncate text-xs capitalize text-sidebar-muted">{role}</span>
           </span>
           <Icon
             name="up"

@@ -134,7 +134,7 @@ function StayHeader({ stay }: { stay: StayDetail }) {
             <h1 className="text-[26px] font-bold tracking-[-0.02em] text-ink">
               {stay.patient.pseudoId}
             </h1>
-            <span className="rounded-full bg-surface-3 px-2 py-0.5 text-[11px] capitalize text-ink-secondary">
+            <span className="rounded-full bg-surface-3 px-2 py-0.5 text-xs capitalize text-ink-secondary">
               {adhoc ? 'Analysis' : stay.status}
             </span>
           </div>
@@ -273,7 +273,7 @@ function OverviewTab({ stay }: { stay: StayDetail }) {
               events={mortalityTrajectory.data?.events ?? []}
               threshold={mortalityTrajectory.data?.threshold}
             />
-            <p className="mt-2 text-[11px] text-ink-muted">
+            <p className="mt-2 text-xs text-ink-muted">
               <span aria-hidden="true">▣</span> radiograph · <span aria-hidden="true">▤</span> note
             </p>
           </>
@@ -371,7 +371,7 @@ function VitalsTab({ stayId }: { stayId: string }) {
                     >
                       {variable}
                       {!EHR_CONTINUOUS_VARIABLES.includes(variable as never) && (
-                        <span className="ml-1 text-[10px] text-ink-muted">(cat)</span>
+                        <span className="ml-1 text-xs text-ink-muted">(cat)</span>
                       )}
                     </th>
                     {window.map((point) => {
@@ -493,7 +493,7 @@ function ImagingTab({ stayId }: { stayId: string }) {
                 />
                 <span className="min-w-0">
                   <span className="block text-xs font-medium text-ink">{item.view}</span>
-                  <span className="block truncate text-[11px] text-ink-muted">
+                  <span className="block truncate text-xs text-ink-muted">
                     {shortDateTime(item.takenAt)}
                   </span>
                 </span>
@@ -567,11 +567,11 @@ function NotesTab({ stayId }: { stayId: string }) {
               className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-softer"
               aria-expanded={isOpen}
             >
-              <span className="rounded bg-surface-3 px-2 py-0.5 text-[11px] font-medium capitalize text-ink-secondary">
+              <span className="rounded bg-surface-3 px-2 py-0.5 text-xs font-medium capitalize text-ink-secondary">
                 {note.type}
               </span>
               {note.type === 'discharge' && (
-                <span className="chip-moderate rounded px-2 py-0.5 text-[11px] font-medium">
+                <span className="chip-moderate rounded px-2 py-0.5 text-xs font-medium">
                   <span aria-hidden="true">◆</span> not used for mortality
                 </span>
               )}
@@ -641,7 +641,7 @@ function PredictionsTab({ stayId }: { stayId: string }) {
                 <td className="px-4 py-2">
                   <span
                     className={cn(
-                      'rounded-full px-2 py-0.5 text-[11px] font-medium',
+                      'rounded-full px-2 py-0.5 text-xs font-medium',
                       prediction.status === 'done' && 'chip-low',
                       prediction.status === 'failed' && 'chip-critical',
                       (prediction.status === 'queued' || prediction.status === 'running') &&

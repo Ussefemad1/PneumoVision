@@ -256,7 +256,7 @@ export function PredictionReportPage() {
                     <div className="text-right">
                       <div className="tnum text-sm font-semibold text-ink">{percent(value)}</div>
                       <div
-                        className="flex items-center justify-end gap-1 text-[11px]"
+                        className="flex items-center justify-end gap-1 text-xs"
                         style={{ color: itemBand.inkVar }}
                       >
                         <span aria-hidden="true">{itemBand.icon}</span>
@@ -288,7 +288,7 @@ export function PredictionReportPage() {
           ) : (
             <div className="grid grid-cols-2 gap-3">
               <div className="rounded-lg border border-hairline p-3">
-                <div className="text-[11px] uppercase tracking-wide text-ink-muted">
+                <div className="text-xs uppercase tracking-wide text-ink-muted">
                   High confidence
                 </div>
                 <div className="tnum mt-1 text-xl font-semibold text-ink">
@@ -296,9 +296,7 @@ export function PredictionReportPage() {
                 </div>
               </div>
               <div className="rounded-lg border border-dashed border-hairline p-3">
-                <div className="text-[11px] uppercase tracking-wide text-ink-muted">
-                  Low confidence
-                </div>
+                <div className="text-xs uppercase tracking-wide text-ink-muted">Low confidence</div>
                 <div className="tnum mt-1 text-xl font-semibold text-ink-secondary">
                   {percent(result.joint.low)}
                 </div>
@@ -306,47 +304,61 @@ export function PredictionReportPage() {
             </div>
           )}
 
-          <div className="mt-4">
-            <div className="mb-2 flex items-center justify-between text-[11px] uppercase tracking-wide text-ink-muted">
-              Above threshold
-              {fusionModel && !realConfidence && <SimulatedChip />}
+          {/*
+           * In fusion mode the per-modality token-confidence shares are not
+           * read out of the trained model yet. Showing simulated numbers next
+           * to real outputs would read as model evidence, so they are left
+           * out and the card says so.
+           */}
+          {fusionModel && !realConfidence ? (
+            <p className="mt-4 rounded-lg border border-dashed border-hairline p-3 text-xs text-ink-secondary">
+              Share of each input&apos;s tokens above the 0.75 confidence threshold: not shown,
+              because this model does not report it yet.
+            </p>
+          ) : (
+            <div className="mt-4">
+              <div className="mb-2 flex items-center justify-between text-xs uppercase tracking-wide text-ink-muted">
+                Above threshold
+              </div>
+              <ul className="space-y-1.5">
+                {taskModalities.map((key) => {
+                  const fraction = result.confidence.fractionAbove[key];
+                  if (typeof fraction !== 'number') return null;
+                  return (
+                    <li
+                      key={key}
+                      className={cn(
+                        'grid items-center gap-2',
+                        realConfidence
+                          ? 'grid-cols-[6.5rem_1fr_auto_5.5rem]'
+                          : 'grid-cols-[6.5rem_1fr_auto]',
+                      )}
+                    >
+                      <span className="truncate text-xs text-ink-secondary">
+                        {MODALITY_LABELS[key]}
+                      </span>
+                      <span className="h-2 overflow-hidden rounded-full bg-surface-3">
+                        <span
+                          className="block h-full rounded-full bg-[var(--seq-400)]"
+                          style={{ width: `${Math.max(2, fraction * 100)}%` }}
+                        />
+                      </span>
+                      <span className="tnum w-11 text-right text-xs text-ink">
+                        {percent(fraction)}
+                      </span>
+                      {realConfidence && (
+                        <ConfidenceTag level={sources?.[key]?.confidence ?? null} />
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
             </div>
-            <ul className="space-y-1.5">
-              {taskModalities.map((key) => {
-                const fraction = result.confidence.fractionAbove[key];
-                if (typeof fraction !== 'number') return null;
-                return (
-                  <li
-                    key={key}
-                    className={cn(
-                      'grid items-center gap-2',
-                      realConfidence
-                        ? 'grid-cols-[6.5rem_1fr_auto_5.5rem]'
-                        : 'grid-cols-[6.5rem_1fr_auto]',
-                    )}
-                  >
-                    <span className="truncate text-xs text-ink-secondary">
-                      {MODALITY_LABELS[key]}
-                    </span>
-                    <span className="h-2 overflow-hidden rounded-full bg-surface-3">
-                      <span
-                        className="block h-full rounded-full bg-[var(--seq-400)]"
-                        style={{ width: `${Math.max(2, fraction * 100)}%` }}
-                      />
-                    </span>
-                    <span className="tnum w-11 text-right text-xs text-ink">
-                      {percent(fraction)}
-                    </span>
-                    {realConfidence && <ConfidenceTag level={sources?.[key]?.confidence ?? null} />}
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
+          )}
 
           {!fusionModel && (
             <div className="mt-4 rounded-lg bg-surface-2 p-3">
-              <div className="flex items-center justify-between text-[11px] uppercase tracking-wide text-ink-muted">
+              <div className="flex items-center justify-between text-xs uppercase tracking-wide text-ink-muted">
                 Missingness branch
                 {realConfidence && fusionSimulated && <SimulatedChip />}
               </div>
@@ -376,7 +388,7 @@ function SourceChip({ source, inFusion }: { source: ModalitySource; inFusion: bo
     return (
       <span
         title={source.model ?? undefined}
-        className="chip-accent mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold"
+        className="chip-accent mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold"
       >
         <span aria-hidden="true">✓</span> Standalone reader (Round 1)
         <span className="font-normal">· uncalibrated</span>
@@ -390,7 +402,7 @@ function SourceChip({ source, inFusion }: { source: ModalitySource; inFusion: bo
     return (
       <span
         title={source.model ?? undefined}
-        className="chip-accent mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold"
+        className="chip-accent mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold"
       >
         <span aria-hidden="true">✓</span> Trained
         <span className="tnum font-normal">
@@ -412,7 +424,7 @@ function ConfidenceTag({ level }: { level: 'calibrated' | 'uncalibrated' | null 
           ? 'Trained confidence head with temperature calibration (Round 2b)'
           : 'Trained confidence head, not yet calibrated (Round 2)'
       }
-      className="inline-flex items-center justify-center gap-1 rounded-full chip-accent px-2 py-0.5 text-[10px] font-semibold text-accent-ink"
+      className="inline-flex items-center justify-center gap-1 rounded-full chip-accent px-2 py-0.5 text-xs font-semibold text-accent-ink"
     >
       <span aria-hidden="true">✓</span>
       {level === 'calibrated' ? 'Calibrated' : 'Uncalibrated'}
@@ -424,7 +436,7 @@ function FusionChip({ runId }: { runId: string }) {
   return (
     <span
       title="The trained MedPatch confidence-guided fusion (c-msma), Round 3"
-      className="inline-flex items-center gap-1 rounded-full chip-accent px-2 py-0.5 text-[10px] font-semibold text-accent-ink"
+      className="inline-flex items-center gap-1 rounded-full chip-accent px-2 py-0.5 text-xs font-semibold text-accent-ink"
     >
       <span aria-hidden="true">✓</span> MedPatch fusion (Round 3, run {runId})
     </span>
@@ -501,7 +513,7 @@ function FusionInternalsTable({ internals }: { internals: FusionInternals }) {
   ];
   return (
     <section className="mt-3">
-      <h3 className="text-[11px] font-semibold uppercase tracking-wide text-ink">
+      <h3 className="text-xs font-semibold uppercase tracking-wide text-ink">
         Inside the MedPatch fusion (late-fusion votes — not probabilities)
       </h3>
       <p className="mt-1">
@@ -544,7 +556,7 @@ function AverageChip() {
   return (
     <span
       title="The plain mean of the trained models' scores. Not the MedPatch fusion."
-      className="inline-flex items-center gap-1 rounded-full chip-accent px-2 py-0.5 text-[10px] font-semibold text-accent-ink"
+      className="inline-flex items-center gap-1 rounded-full chip-accent px-2 py-0.5 text-xs font-semibold text-accent-ink"
     >
       <span aria-hidden="true">=</span> Average
     </span>
@@ -556,7 +568,7 @@ function SimulatedChip({ className }: { className?: string | undefined }) {
     <span
       title="Simulated: no trained model for this part yet"
       className={cn(
-        'inline-flex items-center gap-1 rounded-full border border-dashed border-hairline px-2 py-0.5 text-[10px] font-medium text-ink-muted',
+        'inline-flex items-center gap-1 rounded-full border border-dashed border-hairline px-2 py-0.5 text-xs font-medium text-ink-muted',
         className,
       )}
     >

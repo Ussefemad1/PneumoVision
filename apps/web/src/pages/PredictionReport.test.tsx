@@ -130,10 +130,11 @@ describe('PredictionReportPage in fusion mode', () => {
     expect(screen.getByText('Mean of high and late')).toBeInTheDocument();
   });
 
-  it('still labels the token-confidence maps as simulated', async () => {
+  it('does not show simulated token-confidence shares as model output', async () => {
     renderReport();
     await screen.findByText('Model details');
-    expect(screen.getAllByText('Simulated').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Above threshold')).toBeNull();
+    expect(screen.getByText(/this model does not report it yet/)).toBeInTheDocument();
   });
 
   it('shows the standalone Round 1 readers under "By source", labelled uncalibrated', async () => {

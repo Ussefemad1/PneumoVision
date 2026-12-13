@@ -97,7 +97,7 @@ export function RiskGauge({
             <span className="font-medium">{band.label}</span>
           </div>
         )}
-        {sublabel && <div className="mt-0.5 text-[11px] text-ink-muted">{sublabel}</div>}
+        {sublabel && <div className="mt-0.5 text-xs text-ink-muted">{sublabel}</div>}
       </figcaption>
     </figure>
   );
@@ -129,7 +129,7 @@ export function ModalityBadges({
           key={item.key}
           title={`${item.label}: ${item.present ? 'available' : 'not available'}`}
           className={cn(
-            'inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-medium',
+            'inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs font-medium',
             item.present
               ? 'bg-surface-3 text-ink-secondary ring-1 ring-hairline'
               : 'text-ink-muted ring-1 ring-dashed ring-hairline',

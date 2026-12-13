@@ -79,9 +79,19 @@ export function RiskTrajectoryChart({
   }, [mortality, pneumonia]);
 
   const hasPneumonia = (pneumonia?.length ?? 0) > 0;
+  const summary = useMemo(
+    () =>
+      [
+        trajectorySummary('Mortality', mortality),
+        hasPneumonia ? trajectorySummary('Pneumonia', pneumonia ?? []) : null,
+      ]
+        .filter(Boolean)
+        .join(' '),
+    [mortality, pneumonia, hasPneumonia],
+  );
 
   return (
-    <div>
+    <figure className="m-0">
       {/* Legend is always present with two series; identity is never colour-alone. */}
       <div className="mb-2 flex flex-wrap items-center gap-4 text-xs text-ink-secondary">
         <LegendSwatch color="var(--series-mortality)" label="Mortality" />
@@ -104,103 +114,143 @@ export function RiskTrajectoryChart({
         )}
       </div>
 
-      <ResponsiveContainer width="100%" height={height}>
-        <LineChart data={data} margin={{ top: 6, right: 10, bottom: 0, left: 0 }}>
-          <CartesianGrid stroke="var(--grid)" strokeDasharray="3 3" vertical={false} />
-          <XAxis
-            dataKey="t"
-            type="number"
-            scale="time"
-            domain={['dataMin', 'dataMax']}
-            tickFormatter={(t: number) => shortDateTime(new Date(t).toISOString())}
-            tick={AXIS_STYLE}
-            stroke="var(--axis)"
-            minTickGap={48}
-          />
-          <YAxis
-            domain={[0, 1]}
-            tickFormatter={percentTerse}
-            tick={AXIS_STYLE}
-            stroke="var(--axis)"
-            width={46}
-          />
-          {threshold !== undefined && (
-            <ReferenceLine y={threshold} stroke="var(--axis)" strokeDasharray="4 3" />
-          )}
-          {events.map((event, i) => {
-            const eventTime = new Date(event.at).getTime();
-            if (!Number.isFinite(eventTime)) return null;
-            return (
-              <ReferenceLine
-                key={`${event.at}-${i}`}
-                x={eventTime}
-                stroke="var(--grid)"
-                strokeWidth={1}
-                label={{
-                  value: event.kind === 'cxr' ? '▣' : '▤',
-                  position: 'top',
-                  fontSize: 10,
-                  fill: 'var(--text-muted)',
-                }}
-              />
-            );
-          })}
-          <Tooltip
-            content={({ active, payload, label }) => {
-              if (!active || !payload?.length) return null;
-              const timestamp = Number(label);
-              if (!Number.isFinite(timestamp)) return null;
-              const date = new Date(timestamp);
-              if (!Number.isFinite(date.getTime())) return null;
+      {/*
+       * The SVG is drawn for sighted users only; screen readers get the
+       * summary and the full table of points below instead.
+       */}
+      <div role="img" aria-label={`Risk trajectory. ${summary}`}>
+        <ResponsiveContainer width="100%" height={height}>
+          <LineChart data={data} margin={{ top: 6, right: 10, bottom: 0, left: 0 }}>
+            <CartesianGrid stroke="var(--grid)" strokeDasharray="3 3" vertical={false} />
+            <XAxis
+              dataKey="t"
+              type="number"
+              scale="time"
+              domain={['dataMin', 'dataMax']}
+              tickFormatter={(t: number) => shortDateTime(new Date(t).toISOString())}
+              tick={AXIS_STYLE}
+              stroke="var(--axis)"
+              minTickGap={48}
+            />
+            <YAxis
+              domain={[0, 1]}
+              tickFormatter={percentTerse}
+              tick={AXIS_STYLE}
+              stroke="var(--axis)"
+              width={46}
+            />
+            {threshold !== undefined && (
+              <ReferenceLine y={threshold} stroke="var(--axis)" strokeDasharray="4 3" />
+            )}
+            {events.map((event, i) => {
+              const eventTime = new Date(event.at).getTime();
+              if (!Number.isFinite(eventTime)) return null;
               return (
-                <TooltipShell>
-                  <div className="mb-1 font-medium text-ink">
-                    {shortDateTime(date.toISOString())}
-                  </div>
-                  {payload.map((entry) => (
-                    <div key={entry.name} className="flex items-center gap-2">
-                      <span
-                        aria-hidden="true"
-                        className="h-2 w-2 rounded-full"
-                        style={{ background: entry.color }}
-                      />
-                      <span className="text-ink-secondary">{entry.name}</span>
-                      <span className="tnum ml-auto font-medium text-ink">
-                        {percent(entry.value as number)}
-                      </span>
-                    </div>
-                  ))}
-                </TooltipShell>
+                <ReferenceLine
+                  key={`${event.at}-${i}`}
+                  x={eventTime}
+                  stroke="var(--grid)"
+                  strokeWidth={1}
+                  label={{
+                    value: event.kind === 'cxr' ? '▣' : '▤',
+                    position: 'top',
+                    fontSize: 10,
+                    fill: 'var(--text-muted)',
+                  }}
+                />
               );
-            }}
-          />
-          <Line
-            type="monotone"
-            dataKey="mortality"
-            name="Mortality"
-            stroke="var(--series-mortality)"
-            strokeWidth={2}
-            dot={{ r: 3, strokeWidth: 0, fill: 'var(--series-mortality)' }}
-            activeDot={{ r: 5 }}
-            connectNulls
-            isAnimationActive={false}
-          />
-          {hasPneumonia && (
+            })}
+            <Tooltip
+              content={({ active, payload, label }) => {
+                if (!active || !payload?.length) return null;
+                const timestamp = Number(label);
+                if (!Number.isFinite(timestamp)) return null;
+                const date = new Date(timestamp);
+                if (!Number.isFinite(date.getTime())) return null;
+                return (
+                  <TooltipShell>
+                    <div className="mb-1 font-medium text-ink">
+                      {shortDateTime(date.toISOString())}
+                    </div>
+                    {payload.map((entry) => (
+                      <div key={entry.name} className="flex items-center gap-2">
+                        <span
+                          aria-hidden="true"
+                          className="h-2 w-2 rounded-full"
+                          style={{ background: entry.color }}
+                        />
+                        <span className="text-ink-secondary">{entry.name}</span>
+                        <span className="tnum ml-auto font-medium text-ink">
+                          {percent(entry.value as number)}
+                        </span>
+                      </div>
+                    ))}
+                  </TooltipShell>
+                );
+              }}
+            />
             <Line
               type="monotone"
-              dataKey="pneumonia"
-              name="Pneumonia"
-              stroke="var(--series-pneumonia)"
+              dataKey="mortality"
+              name="Mortality"
+              stroke="var(--series-mortality)"
               strokeWidth={2}
-              dot={{ r: 3, strokeWidth: 0, fill: 'var(--series-pneumonia)' }}
+              dot={{ r: 3, strokeWidth: 0, fill: 'var(--series-mortality)' }}
               activeDot={{ r: 5 }}
               connectNulls
               isAnimationActive={false}
             />
-          )}
-        </LineChart>
-      </ResponsiveContainer>
-    </div>
+            {hasPneumonia && (
+              <Line
+                type="monotone"
+                dataKey="pneumonia"
+                name="Pneumonia"
+                stroke="var(--series-pneumonia)"
+                strokeWidth={2}
+                dot={{ r: 3, strokeWidth: 0, fill: 'var(--series-pneumonia)' }}
+                activeDot={{ r: 5 }}
+                connectNulls
+                isAnimationActive={false}
+              />
+            )}
+          </LineChart>
+        </ResponsiveContainer>
+      </div>
+      <table className="sr-only">
+        <caption>Risk trajectory, probability at each cut-off time</caption>
+        <thead>
+          <tr>
+            <th scope="col">Cut-off</th>
+            <th scope="col">Mortality</th>
+            {hasPneumonia && <th scope="col">Pneumonia</th>}
+          </tr>
+        </thead>
+        <tbody>
+          {data.map((row) => (
+            <tr key={row.t}>
+              <th scope="row">{shortDateTime(new Date(row.t).toISOString())}</th>
+              <td>{percent(row.mortality)}</td>
+              {hasPneumonia && <td>{percent(row.pneumonia)}</td>}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </figure>
+  );
+}
+
+/** One sentence per series for the chart's text alternative: latest, peak and count. */
+export function trajectorySummary(label: string, points: TrajectoryPoint[]): string {
+  const valid = points.filter((p) => Number.isFinite(p.probability));
+  if (valid.length === 0) return `${label}: no predictions yet.`;
+  const sorted = [...valid].sort(
+    (a, b) => new Date(a.cutoffTime).getTime() - new Date(b.cutoffTime).getTime(),
+  );
+  const last = sorted[sorted.length - 1]!;
+  const peak = sorted.reduce((m, p) => (p.probability > m.probability ? p : m), sorted[0]!);
+  return (
+    `${label}: latest ${percent(last.probability)}, peak ${percent(peak.probability)} ` +
+    `at ${shortDateTime(peak.cutoffTime)}, ${sorted.length} prediction${sorted.length === 1 ? '' : 's'}.`
   );
 }
 
@@ -341,7 +391,7 @@ export function sequentialBlue(value: number): string {
 /** Shared legend for anything drawn on the sequential confidence ramp. */
 export function ConfidenceScaleLegend() {
   return (
-    <div className="flex items-center gap-2 text-[11px] text-ink-muted">
+    <div className="flex items-center gap-2 text-xs text-ink-muted">
       <span>Low confidence</span>
       <span className="flex h-2.5 w-24 overflow-hidden rounded-full">
         {[0.1, 0.3, 0.5, 0.7, 0.9].map((v) => (
@@ -397,7 +447,7 @@ export function EhrConfidenceBand({
       </div>
       {hover !== null && (
         <div className="pointer-events-none absolute -top-9 left-0 z-10 w-full">
-          <div className="mx-auto w-fit rounded-md border border-hairline bg-surface-1 px-2 py-1 text-[11px] shadow-lg">
+          <div className="mx-auto w-fit rounded-md border border-hairline bg-surface-1 px-2 py-1 text-xs shadow-lg">
             <span className="text-ink-muted">Hour {hover - values.length + 1}</span>{' '}
             <span className="tnum font-medium text-ink">{percent(values[hover])}</span>{' '}
             <span className="text-ink-muted">

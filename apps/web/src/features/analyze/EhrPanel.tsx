@@ -193,7 +193,7 @@ function EhrGrid({ rows, onRows }: { rows: GridRow[]; onRows: (rows: GridRow[]) 
                     const invalid = cellInvalid(variable, value);
                     const label = `${variable} at ${hourLabel(offset)}`;
                     const common = cn(
-                      'w-20 rounded border bg-surface-1 px-1 py-0.5 text-xs text-ink',
+                      'min-h-8 w-20 rounded border bg-surface-1 px-1.5 py-1 text-xs text-ink',
                       invalid ? 'border-status-critical' : 'border-hairline',
                     );
                     return (
@@ -296,7 +296,6 @@ function EhrCsv({ csv, onCsv }: { csv: CsvState | null; onCsv: (csv: CsvState | 
         />
       </label>
 
-
       {csv && (
         <div className="mt-3">
           <div className="flex items-center justify-between gap-2">
@@ -330,35 +329,37 @@ function EhrCsv({ csv, onCsv }: { csv: CsvState | null; onCsv: (csv: CsvState | 
                   </tr>
                 </thead>
                 <tbody>
-                  {csv.parsed.rows.filter((r) => r.errors.length > 0).map((row) => (
-                    <tr key={row.line} className="border-t border-hairline align-top">
-                      <td className="px-2 py-1">Line {row.line}</td>
-                      <td className="px-2 py-1">
-                        {row.time === null
-                          ? '—'
-                          : 'hour' in row.time
-                            ? hourLabel(row.time.hour)
-                            : row.time.ts}
-                      </td>
-                      <td className="px-2 py-1">{Object.keys(row.values).length}</td>
-                      <td className="px-2 py-1">
-                        {row.errors.length === 0 ? (
-                          <span className="text-status-good">
-                            <span aria-hidden="true">✓</span> OK
-                          </span>
-                        ) : (
-                          <ul className="text-status-critical">
-                            {row.errors.map((err, i) => (
-                              <li key={i}>
-                                <span aria-hidden="true">✕ </span>
-                                {err.message}
-                              </li>
-                            ))}
-                          </ul>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
+                  {csv.parsed.rows
+                    .filter((r) => r.errors.length > 0)
+                    .map((row) => (
+                      <tr key={row.line} className="border-t border-hairline align-top">
+                        <td className="px-2 py-1">Line {row.line}</td>
+                        <td className="px-2 py-1">
+                          {row.time === null
+                            ? '—'
+                            : 'hour' in row.time
+                              ? hourLabel(row.time.hour)
+                              : row.time.ts}
+                        </td>
+                        <td className="px-2 py-1">{Object.keys(row.values).length}</td>
+                        <td className="px-2 py-1">
+                          {row.errors.length === 0 ? (
+                            <span className="text-status-good">
+                              <span aria-hidden="true">✓</span> OK
+                            </span>
+                          ) : (
+                            <ul className="text-status-critical">
+                              {row.errors.map((err, i) => (
+                                <li key={i}>
+                                  <span aria-hidden="true">✕ </span>
+                                  {err.message}
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
                 </tbody>
               </table>
             </div>

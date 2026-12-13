@@ -34,11 +34,11 @@ export function ReceivedInputs({ prediction }: { prediction: Prediction }) {
       title="Inputs the model received"
       actions={
         received?.mode === 'mock' ? (
-          <span className="chip-moderate inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold">
+          <span className="chip-moderate inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold">
             <span aria-hidden="true">◆</span> Mock model
           </span>
         ) : received?.mode === 'readers' ? (
-          <span className="chip-accent inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold">
+          <span className="chip-accent inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold">
             <span aria-hidden="true">✓</span> Trained models
           </span>
         ) : null

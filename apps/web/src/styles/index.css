@@ -481,9 +481,20 @@ select {
     outline-offset: 2px;
   }
 
+  /*
+   * A .field-input used as a wrapper (a <label> around a bare input, as in the
+   * Patients search) never receives focus itself, so its inner input would
+   * have no visible indicator. Draw the ring on the wrapper instead.
+   */
+  label.field-input:focus-within {
+    border-color: var(--accent);
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
   /* Selects are denser than text inputs in the demo. */
   select.field-input {
-    height: 38px;
+    height: 44px;
     padding: 0 10px;
     font-size: 13px;
   }
@@ -535,5 +546,25 @@ select {
 @media (prefers-reduced-motion: reduce) {
   .skeleton::after {
     animation: none;
+  }
+}
+
+/*
+ * Route changes move focus to the page's <h1> (Layout.tsx) so screen readers
+ * announce the new page. That heading is not a control: no focus ring.
+ */
+h1[tabindex='-1']:focus {
+  outline: none;
+}
+
+/* Honour the OS "reduce motion" setting for every transition and animation. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
