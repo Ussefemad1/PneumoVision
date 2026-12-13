@@ -149,7 +149,7 @@ describe('PredictionReportPage in fusion mode', () => {
     renderReport();
     fireEvent.click(await screen.findByText('Model details'));
     expect(
-      screen.getByText('Inside the MedPatch fusion (late-fusion votes — not probabilities)'),
+      screen.getByText('Inside the MedPatch fusion (late-fusion votes, not probabilities)'),
     ).toBeInTheDocument();
     expect(screen.getByText('EHR vote')).toBeInTheDocument();
     expect(screen.getByText('14.20')).toBeInTheDocument();

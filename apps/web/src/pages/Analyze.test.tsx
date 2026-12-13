@@ -8,19 +8,21 @@ import type * as ApiModule from '../lib/api.js';
 import { readText } from '../lib/files.js';
 import { AnalyzePage } from './Analyze.js';
 
-const { post } = vi.hoisted(() => ({ post: vi.fn() }));
+const { post, getData } = vi.hoisted(() => ({ post: vi.fn(), getData: vi.fn() }));
 
 vi.mock('../lib/api.js', async (importOriginal) => ({
   ...(await importOriginal<typeof ApiModule>()),
   api: { post },
-  getData: vi.fn(),
+  getData,
 }));
 
 vi.mock('../lib/socket.js', () => ({
   getSocket: () => ({ on: vi.fn(), off: vi.fn() }),
 }));
 
-function renderPage(path = '/analyze/new') {
+const STAY_ID = 'b'.repeat(24);
+
+function renderPage(path = `/analyze/new?stayId=${STAY_ID}`) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
@@ -48,9 +50,25 @@ function addNote(text: string, type?: string) {
 
 beforeEach(() => {
   post.mockReset();
+  getData.mockImplementation((url: string) =>
+    url.startsWith('/stays/')
+      ? Promise.resolve({
+          id: STAY_ID,
+          ward: 'ICU-A',
+          bedLabel: '4',
+          patient: { pseudoId: 'PV-123456' },
+        })
+      : Promise.resolve({ wards: [], rows: [] }),
+  );
 });
 
 describe('AnalyzePage', () => {
+  it('asks which patient an analysis is for when none is chosen', async () => {
+    renderPage('/analyze/new');
+    expect(await screen.findByText(/You have no patients yet/)).toBeInTheDocument();
+    expect(runButton()).toBeDisabled();
+  });
+
   it('disables submit until at least one modality is provided', () => {
     renderPage();
     expect(runButton()).toBeDisabled();
@@ -123,6 +141,7 @@ describe('AnalyzePage', () => {
     expect(await screen.findByText('report page')).toBeInTheDocument();
     const form = post.mock.calls[0]![1] as FormData;
     expect(form.get('task')).toBe('pneumonia');
+    expect(form.get('stayId')).toBe(STAY_ID);
     expect(JSON.parse(form.get('noteTypes') as string)).toEqual(['radiology']);
     const files = form.getAll('notes') as File[];
     expect(files).toHaveLength(1);

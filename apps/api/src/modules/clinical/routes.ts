@@ -1,8 +1,15 @@
 import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 
-import { CLINICAL_ROLES, paginationQuery, vitalsQuery } from '@pneumovision/shared';
+import {
+  CLINICAL_ROLES,
+  createPatientRequest,
+  paginationQuery,
+  vitalsQuery,
+  type CreatedPatient,
+} from '@pneumovision/shared';
 import { Router } from 'express';
+import { Types } from 'mongoose';
 
 import type { Env } from '../../config/env.js';
 import {
@@ -14,7 +21,7 @@ import {
   StayModel,
   VitalsModel,
 } from '../../db/models.js';
-import { asyncHandler, objectIdParam, ok } from '../../lib/http.js';
+import { asyncHandler, assertNoOperators, objectIdParam, ok } from '../../lib/http.js';
 import { ownedStay, stayScope } from '../../lib/access.js';
 import { resolveImagePath } from '../../lib/imageStore.js';
 import {
@@ -26,6 +33,8 @@ import {
 } from '../../lib/serialize.js';
 import { requireRole } from '../../middleware/auth.js';
 import { ApiError } from '../../middleware/errorHandler.js';
+import { recordActivity } from '../activity/record.js';
+import { createAdhocPatient } from '../analyze/routes.js';
 
 /**
  * Patients, stays, and the three modality collections.
@@ -71,6 +80,41 @@ export function clinicalRoutes(env: Env, imageUrlFor: (id: string) => string): R
         total,
         totalPages: Math.max(1, Math.ceil(total / limit)),
       });
+    }),
+  );
+
+  /**
+   * A doctor adds a patient: a generated pseudonymous id and an active stay
+   * assigned to that doctor. Analyses are then run on this patient, so every
+   * run for one person sits under one record.
+   */
+  router.post(
+    '/patients',
+    clinical,
+    asyncHandler(async (req, res) => {
+      assertNoOperators(req.body);
+      const input = createPatientRequest.parse(req.body);
+      const me = new Types.ObjectId(req.user!.id);
+      const patient = await createAdhocPatient(me);
+      patient.demographics = { age: input.age, sex: input.sex };
+      await patient.save();
+      const stay = await StayModel.create({
+        patientId: patient._id,
+        ward: input.ward,
+        bedLabel: input.bedLabel,
+        admittedAt: new Date(),
+        status: 'active',
+        availability: { ehr: false, cxr: false, notes: false },
+        doctorId: me,
+      });
+      await recordActivity(
+        req.user,
+        'patient.create',
+        `Added patient ${patient.pseudoId} (${input.ward} · ${input.bedLabel})`,
+      );
+      const body: CreatedPatient = { stayId: String(stay._id), pseudoId: patient.pseudoId };
+      res.status(201);
+      ok(res, body);
     }),
   );
 

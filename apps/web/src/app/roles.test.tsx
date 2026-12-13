@@ -71,7 +71,7 @@ describe('two roles', () => {
     renderAs('admin', '/patients');
     expect(await screen.findByText('home page')).toBeInTheDocument();
     const nav = screen.getByRole('navigation', { name: 'Main' });
-    for (const label of ['Users', 'Assign patients', 'All analyses', 'Activity log']) {
+    for (const label of ['Users', 'All analyses', 'Activity log']) {
       expect(within(nav).getByText(label)).toBeInTheDocument();
     }
     for (const label of ['Overview', 'Patients', 'Alerts', 'New analysis', 'ICU Replay']) {

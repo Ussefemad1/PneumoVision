@@ -41,8 +41,9 @@ export function toAccount(u: UserLean): UserAccount {
  * returned exactly once; they are never accepted from the browser, so they
  * cannot be weak or reused.
  *
- * An admin cannot deactivate or demote their own account, and the last active
- * admin cannot be removed, so the site can never lose its last administrator.
+ * Admins add doctors only: no admin account can be created or promoted here
+ * (the admin comes from the server's bootstrap). An admin cannot deactivate
+ * their own account, and the last active admin cannot be removed.
  */
 export function userRoutes(): Router {
   const router = Router();
@@ -72,12 +73,13 @@ export function userRoutes(): Router {
       const password = generatePassword();
       const user = await UserModel.create({
         ...input,
+        role: 'doctor',
         passwordHash: await hashPassword(password),
       });
       await recordActivity(
         req.user,
         'user.create',
-        `Created ${input.role} account ${input.name} (${input.email})`,
+        `Created doctor account ${input.name} (${input.email})`,
       );
       const body: UserWithPassword = { user: toAccount(user.toObject()), password };
       res.status(201);
@@ -96,15 +98,9 @@ export function userRoutes(): Router {
       if (!user) throw ApiError.notFound('User');
 
       const self = String(user._id) === req.user!.id;
-      const losingAdmin =
-        user.role === 'admin' &&
-        user.isActive &&
-        ((input.role !== undefined && input.role !== 'admin') || input.isActive === false);
+      const losingAdmin = user.role === 'admin' && user.isActive && input.isActive === false;
       if (self && losingAdmin) {
-        throw ApiError.badRequest(
-          'SELF_LOCKOUT',
-          'You cannot deactivate or demote your own account',
-        );
+        throw ApiError.badRequest('SELF_LOCKOUT', 'You cannot deactivate your own account');
       }
       if (losingAdmin) {
         const admins = await UserModel.countDocuments({ role: 'admin', isActive: true });
@@ -117,10 +113,6 @@ export function userRoutes(): Router {
       if (input.name !== undefined && input.name !== user.name) {
         changes.push(`renamed to ${input.name}`);
         user.name = input.name;
-      }
-      if (input.role !== undefined && input.role !== user.role) {
-        changes.push(`role ${user.role} → ${input.role}`);
-        user.role = input.role;
       }
       if (input.isActive !== undefined && input.isActive !== user.isActive) {
         changes.push(input.isActive ? 'reactivated' : 'deactivated');

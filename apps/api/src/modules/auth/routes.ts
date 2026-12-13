@@ -52,7 +52,7 @@ export function authRoutes(
       res.status(429).json({
         error: {
           code: 'RATE_LIMITED',
-          message: 'Too many failed sign-in attempts — try again in 15 minutes',
+          message: 'Too many failed sign-in attempts. Try again in 15 minutes.',
           requestId: req.requestId,
         },
       });

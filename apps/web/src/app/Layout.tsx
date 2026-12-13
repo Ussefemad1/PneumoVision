@@ -31,7 +31,6 @@ const DOCTOR_NAV: NavItem[] = [
 /** An admin's workspace: accounts, oversight, the activity log. No patient data. */
 const ADMIN_NAV: NavItem[] = [
   { to: '/users', label: 'Users', icon: 'shield' },
-  { to: '/assignments', label: 'Assign patients', icon: 'users' },
   { to: '/analyze', label: 'All analyses', icon: 'history' },
   { to: '/activity', label: 'Activity log', icon: 'pulse' },
 ];
@@ -44,7 +43,6 @@ const PAGE_TITLES: [RegExp, string][] = [
   [/^\/analyze/, 'Analyses'],
   [/^\/alerts/, 'Alerts'],
   [/^\/users/, 'Users'],
-  [/^\/assignments/, 'Assign patients'],
   [/^\/activity/, 'Activity log'],
   [/^\/replay/, 'ICU Replay'],
   [/^\/stays\//, 'Patient stay'],
@@ -83,7 +81,7 @@ function useRouteAnnouncement(mainRef: RefObject<HTMLElement | null>) {
 /** Up to two initials, for the avatar. Falls back to a dash, never empty. */
 function initials(name: string | undefined): string {
   const parts = (name ?? '').trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return '—';
+  if (parts.length === 0) return '?';
   return parts
     .slice(0, 2)
     .map((p) => p[0]?.toUpperCase() ?? '')

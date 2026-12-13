@@ -99,8 +99,12 @@ export function DashboardPage() {
         ) : rows.length === 0 ? (
           <EmptyState
             icon="◎"
-            title={all.length ? 'No stays match these filters' : 'No patients assigned to you yet'}
-            description={all.length ? undefined : 'An admin assigns ward patients to doctors.'}
+            title={all.length ? 'No stays match these filters' : 'No patients yet'}
+            description={
+              all.length
+                ? undefined
+                : 'Add a patient from the Patients page, then run an analysis on them.'
+            }
           />
         ) : (
           <div className="w-full min-w-0 overflow-x-auto">
@@ -169,7 +173,7 @@ export function DashboardPage() {
                           {row.openAlerts}
                         </Link>
                       ) : (
-                        <span className="text-xs text-ink-muted">—</span>
+                        <span className="text-xs text-ink-muted">None</span>
                       )}
                     </td>
                     <td className="whitespace-nowrap px-3.5 py-3 pr-5 text-xs text-ink-secondary">

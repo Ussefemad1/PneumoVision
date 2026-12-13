@@ -75,7 +75,7 @@ export function ReceivedInputs({ prediction }: { prediction: Prediction }) {
                 </dl>
               </div>
             ) : (
-              <p className="mt-2 text-xs text-ink-muted">—</p>
+              <p className="mt-2 text-xs text-ink-muted">None received</p>
             )}
           </section>
 
@@ -90,7 +90,7 @@ export function ReceivedInputs({ prediction }: { prediction: Prediction }) {
                 </span>
               </p>
             ) : (
-              <p className="mt-2 text-xs text-ink-muted">—</p>
+              <p className="mt-2 text-xs text-ink-muted">None received</p>
             )}
           </section>
 
@@ -105,7 +105,7 @@ export function ReceivedInputs({ prediction }: { prediction: Prediction }) {
                 ))}
               </ul>
             ) : (
-              <p className="mt-2 text-xs text-ink-muted">—</p>
+              <p className="mt-2 text-xs text-ink-muted">None received</p>
             )}
             {prediction.excludedInputs.length > 0 && (
               <div className="mt-2 text-xs text-ink-secondary">
@@ -114,7 +114,7 @@ export function ReceivedInputs({ prediction }: { prediction: Prediction }) {
                 {prediction.excludedInputs
                   .map((e) => `${NOTE_LABEL[e.type] ?? e.type} note`)
                   .join(', ')}{' '}
-                — withheld to prevent outcome leakage
+                (withheld to prevent outcome leakage)
               </div>
             )}
           </section>

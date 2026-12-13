@@ -18,6 +18,13 @@ export function RiskBadge({
   className?: string | undefined;
 }) {
   const band = riskBand(probability);
+  if (probability === null || probability === undefined) {
+    return (
+      <Chip className={cn('chip-neutral', className)} title="No analysis for this task yet">
+        Not scored
+      </Chip>
+    );
+  }
   return (
     <Chip className={cn(band.chipClass, 'tnum', className)}>
       <span aria-hidden="true">{band.icon}</span>
@@ -135,7 +142,7 @@ export function ModalityBadges({
               : 'text-ink-muted ring-1 ring-dashed ring-hairline',
           )}
         >
-          <span aria-hidden="true">{item.present ? '✓' : '–'}</span>
+          <span aria-hidden="true">{item.present ? '✓' : '✕'}</span>
           {item.label}
         </span>
       ))}
@@ -162,7 +169,7 @@ export function Sparkline({
   if (values.length < 2) {
     return (
       <span className="text-xs text-ink-muted" title="Not enough scorings yet">
-        —
+        No trend yet
       </span>
     );
   }

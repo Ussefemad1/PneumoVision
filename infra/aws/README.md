@@ -156,6 +156,18 @@ ssh -i $Key ubuntu@$Ip "~/PneumoVision/infra/aws/compose.sh exec -T api node app
 - **Disable an account.**
   `… users.js deactivate --email dr.a@example.org`.
 
+### Delete every patient record (start clean)
+
+The live site seeds only the admin; doctors add their own patients. To delete
+every patient and everything recorded about them (stays, vitals, images,
+notes, predictions, alerts) while keeping the accounts and the activity log:
+
+```powershell
+ssh -i $Key ubuntu@$Ip "~/PneumoVision/infra/aws/compose.sh exec -T api node apps/api/dist/cli/reset-clinical.js --yes"
+```
+
+This cannot be undone. Take a backup first if in doubt (see "Backup and restore").
+
 ## 6. Stop the instance after the demo
 
 ```powershell
