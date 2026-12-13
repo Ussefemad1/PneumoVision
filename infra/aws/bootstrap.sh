@@ -15,7 +15,7 @@
 #      except the admin password, once, when it is first generated;
 #   3. writes the Mongo replica-set keyfile (chmod 400, owned by uid 999, the
 #      mongodb user of the mongo image);
-#   4. creates checkpoints/round3/{mortality,phenotyping}/, the ACME webroot and
+#   4. creates checkpoints/round3/{mortality,pneumonia-48h}/, the ACME webroot and
 #      a self-signed certificate for <ip-with-dashes>.sslip.io (replaced by
 #      Let's Encrypt on the first deploy);
 #   5. installs a systemd timer that renews the certificate twice a day;
@@ -133,7 +133,7 @@ echo "$KEYFILE: mode 400, owner 999 (mongodb in the mongo image)"
 # ── 4. folders and a stand-in certificate ────────────────────────────────────
 say "Folders and certificate"
 umask 022
-mkdir -p "$PV_DIR/checkpoints/round3/mortality" "$PV_DIR/checkpoints/round3/phenotyping" \
+mkdir -p "$PV_DIR/checkpoints/round3/mortality" "$PV_DIR/checkpoints/round3/pneumonia-48h" \
   "$PV_DIR/infra/aws/certbot/www/.well-known/acme-challenge" "$PV_DIR/infra/aws/certbot/conf" \
   "$HOME/backups"
 # nginx's healthcheck fetches this file over port 80.

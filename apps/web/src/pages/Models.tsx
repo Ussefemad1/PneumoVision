@@ -11,10 +11,25 @@ type PerformanceRow = {
   pvAuprc?: string;
 };
 
+const NOT_IN_PAPER = 'Not in paper';
+
 const HEADLINE: PerformanceRow[] = [
-  { task: 'Pneumonia (phenotype class)', setting: 'EHR + CXR', auroc: '0.820', auprc: '0.396' },
   {
-    task: 'Pneumonia (phenotype class)',
+    task: 'Pneumonia, first 48 h (served)',
+    setting: 'EHR + CXR + RR',
+    auroc: NOT_IN_PAPER,
+    auprc: NOT_IN_PAPER,
+    pvAuroc: '0.8255',
+    pvAuprc: '0.5250',
+  },
+  {
+    task: 'Pneumonia (phenotype, whole stay)',
+    setting: 'EHR + CXR',
+    auroc: '0.820',
+    auprc: '0.396',
+  },
+  {
+    task: 'Pneumonia (phenotype, whole stay)',
     setting: 'All four sources',
     auroc: '0.902',
     auprc: '0.564',
@@ -46,16 +61,23 @@ const MEASURED_RUNS = [
     auprcCi: '0.5019–0.5757',
   },
   {
-    task: 'Pneumonia phenotype (class 21)',
-    run: 'r3-fusion-002',
-    modalities: 'EHR · CXR · radiology reports · discharge notes',
-    macroAuroc: '0.8670',
-    macroAuprc: '0.6262',
-    targetAuroc: '0.9001',
-    aurocCi: '0.8933–0.9071',
-    targetAuprc: '0.5606',
-    auprcCi: '0.5351–0.5880',
+    task: 'Pneumonia, first 48 h (class 21)',
+    run: 'r3-fusion-001 · pneumonia-48h',
+    modalities: 'EHR · CXR (RAD-DINO) · radiology reports (BioBERT + LoRA)',
+    macroAuroc: '0.8000',
+    macroAuprc: '0.5608',
+    targetAuroc: '0.8255',
+    aurocCi: '0.8111–0.8399',
+    targetAuprc: '0.5250',
+    auprcCi: '0.4914–0.5598',
   },
+];
+
+/** Round 1 readers of the served pneumonia model: test split, class 21. */
+const PNEUMONIA_READERS: { source: string; encoder: string; auroc: string }[] = [
+  { source: 'EHR', encoder: 'LSTM', auroc: '0.789' },
+  { source: 'CXR', encoder: 'RAD-DINO (mean pooling)', auroc: '0.747' },
+  { source: 'Radiology reports', encoder: 'BioBERT + LoRA', auroc: '0.803' },
 ];
 
 const ABLATION_RESULTS = [
@@ -67,20 +89,21 @@ const ABLATION_RESULTS = [
     withoutAuprc: '0.5396',
   },
   {
-    task: 'Pneumonia phenotype',
-    mainAuroc: '0.9001',
-    withoutAuroc: '0.9002',
-    mainAuprc: '0.5606',
-    withoutAuprc: '0.5638',
+    task: 'Pneumonia, first 48 h',
+    mainAuroc: '0.8255',
+    withoutAuroc: '0.8256',
+    mainAuprc: '0.5250',
+    withoutAuprc: '0.5254',
   },
 ];
 
-const SINGLE_SOURCE: { source: string; encoder: string; mortality: string; conditions: string }[] = [
-  { source: 'EHR', encoder: 'LSTM', mortality: '0.861', conditions: '0.764' },
-  { source: 'CXR', encoder: 'ViT', mortality: '0.723', conditions: '0.692' },
-  { source: 'Radiology reports', encoder: 'BioBERT', mortality: '0.742', conditions: '0.776' },
-  { source: 'Discharge notes', encoder: 'BioBERT', mortality: '—', conditions: '0.856' },
-];
+const SINGLE_SOURCE: { source: string; encoder: string; mortality: string; conditions: string }[] =
+  [
+    { source: 'EHR', encoder: 'LSTM', mortality: '0.861', conditions: '0.764' },
+    { source: 'CXR', encoder: 'ViT', mortality: '0.723', conditions: '0.692' },
+    { source: 'Radiology reports', encoder: 'BioBERT', mortality: '0.742', conditions: '0.776' },
+    { source: 'Discharge notes', encoder: 'BioBERT', mortality: '—', conditions: '0.856' },
+  ];
 
 const PAPER_ABLATIONS: { removed: string; auroc: string; auprc: string }[] = [
   { removed: 'None (full MedPatch)', auroc: '0.876', auprc: '0.558' },
@@ -107,14 +130,18 @@ export function ModelsPage() {
             MedPatch confidence-guided fusion
           </h2>
           <p className="mt-1.5 text-sm text-ink-secondary">
-            Mortality: r3-fusion-001 · Pneumonia: r3-fusion-002
+            Mortality: r3-fusion-001 · Pneumonia (first 48 h): r3-fusion-001 (pneumonia-48h)
           </p>
         </div>
         <dl className="grid shrink-0 grid-cols-[auto_auto] gap-x-5 gap-y-2 text-[13px]">
           <dt className="text-ink-secondary">Confidence threshold θ</dt>
           <dd className="tnum text-ink">0.75</dd>
           <dt className="text-ink-secondary">Encoders</dt>
-          <dd className="text-ink">LSTM · ViT-Small · BioBERT</dd>
+          <dd className="text-ink">
+            Mortality: LSTM · ViT-Small · BioBERT
+            <br />
+            Pneumonia: LSTM · RAD-DINO · BioBERT + LoRA
+          </dd>
           <dt className="text-ink-secondary">Selected head</dt>
           <dd className="text-ink">Late · validation-selected</dd>
           <dt className="text-ink-secondary">Probability status</dt>
@@ -150,9 +177,7 @@ export function ModelsPage() {
                   <td className="tnum px-3.5 py-3 text-ink">{row.auroc}</td>
                   <td className="tnum px-3.5 py-3 text-ink">{row.auprc}</td>
                   <td className="tnum px-3.5 py-3 text-ink">{row.pvAuroc ?? PENDING}</td>
-                  <td className="tnum px-3.5 py-3 pr-5 text-ink">
-                    {row.pvAuprc ?? PENDING}
-                  </td>
+                  <td className="tnum px-3.5 py-3 pr-5 text-ink">{row.pvAuprc ?? PENDING}</td>
                 </tr>
               ))}
             </tbody>
@@ -180,7 +205,7 @@ export function ModelsPage() {
             </thead>
             <tbody>
               {MEASURED_RUNS.map((row) => (
-                <tr key={row.run} className="border-t border-hairline hover:bg-softer">
+                <tr key={row.task} className="border-t border-hairline hover:bg-softer">
                   <td className="px-3.5 py-3 pl-5">
                     <div className="font-medium text-ink">{row.task}</div>
                     <div className="mt-0.5 text-xs text-ink-secondary">{row.run}</div>
@@ -225,9 +250,36 @@ export function ModelsPage() {
           </table>
         </div>
         <p className="px-5 py-3 text-xs text-ink-secondary">
-          Removing the missingness module produces negligible changes in both tasks in these exports.
-          The full ablation export is still needed to report the other component variants.
+          Removing the missingness module produces negligible changes in both tasks in these
+          exports. The full ablation export is still needed to report the other component variants.
         </p>
+      </Card>
+
+      <Card
+        title="Pneumonia, first 48 h · single-source readers"
+        subtitle="The Round 1 readers the served pneumonia model is built from, on the test split, pneumonia class only."
+        bodyClassName="p-0"
+      >
+        <div className="w-full min-w-0 overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="table-head">
+                <th>Source</th>
+                <th>Encoder</th>
+                <th>Pneumonia AUROC</th>
+              </tr>
+            </thead>
+            <tbody>
+              {PNEUMONIA_READERS.map((row) => (
+                <tr key={row.source} className="border-t border-hairline hover:bg-softer">
+                  <td className="px-3.5 py-3 pl-5 font-medium text-ink">{row.source}</td>
+                  <td className="px-3.5 py-3 text-ink-secondary">{row.encoder}</td>
+                  <td className="tnum px-3.5 py-3 pr-5 text-ink">{row.auroc}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </Card>
 
       <div className="grid gap-4 lg:grid-cols-2">

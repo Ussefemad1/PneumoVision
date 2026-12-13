@@ -245,7 +245,7 @@ function collectNotes(
     return { type: types[i]!, text };
   });
 
-  // F8: discharge notes describe the outcome; for mortality they are neither
+  // F8: discharge notes describe the outcome; for both tasks they are neither
   // stored nor sent. gatherInputs would drop them anyway — not storing them
   // keeps a leak from ever being one query away.
   const permitted = NOTE_TYPES_BY_TASK[task];
@@ -376,7 +376,7 @@ export function analyzeRoutes(
         throw ApiError.badRequest(
           'NO_MODALITY',
           excluded.length > 0
-            ? 'Nothing left to analyze: discharge notes are excluded from mortality predictions'
+            ? 'Nothing left to analyze: discharge notes are excluded from predictions'
             : 'Provide at least one of: chest X-ray, EHR rows, or a clinical note',
         );
       }

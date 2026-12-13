@@ -196,10 +196,9 @@ jobs:
           from app.security import compute_signature
           buf = io.BytesIO(); Image.new("L", (600, 700), 128).save(buf, format="PNG"); img = buf.getvalue()
           ehr = {"variables": ["Heart Rate", "Respiratory rate"], "values": [[80 + h, 18] for h in range(48)]}
-          def body(task, words):
-              notes = [{"id": "r", "type": "radiology", "text": "synthetic clear lungs " * 20}]
-              if task == "pneumonia":
-                  notes.append({"id": "d", "type": "discharge", "text": "synthetic treated " * words})
+          def body(task, repeats):
+              # Both served models read radiology reports only (EHR-CXR-RR).
+              notes = [{"id": "r", "type": "radiology", "text": "synthetic clear lungs " * repeats}]
               return {"task": task, "seed": "ci", "ehr": ehr, "notes": notes,
                       "cxr": {"contentType": "image/png", "sha256": hashlib.sha256(img).hexdigest(), "dataB64": base64.b64encode(img).decode()}}
           def call(b):
@@ -209,13 +208,13 @@ jobs:
               t = time.perf_counter(); r = urllib.request.urlopen(req, timeout=600).read(); call.last = json.loads(r); return time.perf_counter() - t
           out = []
           for task in ("mortality", "pneumonia"):
-              ts = sorted(call(body(task, 100)) for _ in range(5))
+              ts = sorted(call(body(task, 20)) for _ in range(5))
               out.append(f"{task} p50 {ts[2]:.2f}s max {ts[-1]:.2f}s")
-          out.append(f"pneumonia long DN (~6k tokens) {call(body('pneumonia', 3000)):.2f}s")
+          out.append(f"pneumonia long RR (~6k tokens) {call(body('pneumonia', 1500)):.2f}s")
           res = call.last["result"]; fm = res["fusionModel"]
           assert fm["standalone"] == "installed", fm["standalone"]
           by_source = {m: round(100 * v, 1) for m, v in res["unimodal"].items() if v is not None}
-          assert set(by_source) == {"ehr", "cxr", "rr", "dn"}, by_source
+          assert set(by_source) == {"ehr", "cxr", "rr"}, by_source
           out.append(f"by source (standalone Round 1 readers, fake weights) {by_source}; votes {sorted(fm['internals']['votes'])}")
           print("; ".join(out))
           EOF

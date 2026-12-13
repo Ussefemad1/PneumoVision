@@ -107,7 +107,7 @@ def test_rr_reads_radiology_reports_only_and_dn_discharge_only():
     assert rr_text([NoteInput(id="b", type="progress", text="x")]) is None
 
 
-def test_every_reader_names_a_test_auroc_and_mortality_never_has_dn():
+def test_every_reader_names_a_test_auroc_and_no_task_has_dn():
     assert {(r.task, r.modality) for r in READERS} == {
         ("mortality", "ehr"),
         ("mortality", "cxr"),
@@ -115,8 +115,13 @@ def test_every_reader_names_a_test_auroc_and_mortality_never_has_dn():
         ("pneumonia", "ehr"),
         ("pneumonia", "cxr"),
         ("pneumonia", "rr"),
-        ("pneumonia", "dn"),
     }
+    # The pneumonia readers are the pneumonia-48h ones (RAD-DINO, LoRA RR).
+    pneumonia = {r.modality: r for r in READERS if r.task == "pneumonia"}
+    assert all("pneumonia-48h" in r.args and r.output_index == 21 for r in pneumonia.values())
+    assert "rad-dino" in pneumonia["cxr"].args and "mean" in pneumonia["cxr"].args
+    assert "--text_lora_rank" in pneumonia["rr"].args
+    assert pneumonia["ehr"].normalizer.startswith("ihm_")
     assert all(r.test_auroc is None or 0.5 < r.test_auroc < 1 for r in READERS)
     # Every reader has Youssef's confidence head (Round 2b where it exists).
     assert all(r.confidence_checkpoint for r in READERS)
@@ -258,10 +263,7 @@ def test_readers_mode_scores_each_modality_with_its_trained_reader(readers_clien
         "task": "pneumonia",
         "seed": "s",
         "ehr": window(**{"Heart Rate": {h: 100 + h for h in range(48)}}).model_dump(),
-        "notes": [
-            {"id": "r", "type": "radiology", "text": RADIOLOGY},
-            {"id": "d", "type": "discharge", "text": DISCHARGE},
-        ],
+        "notes": [{"id": "r", "type": "radiology", "text": RADIOLOGY}],
     }
     out = predict(readers_client, body)
     assert out["modelVersion"] == "readers-r1+mock-fusion"
@@ -270,16 +272,16 @@ def test_readers_mode_scores_each_modality_with_its_trained_reader(readers_clien
     sources = out["result"]["sources"]
     assert sources["fusion"] == "average"
     unimodal = out["result"]["unimodal"]
-    for modality in ("ehr", "rr", "dn"):
+    for modality in ("ehr", "rr"):
         assert sources[modality]["kind"] == "trained"
         assert 0 < unimodal[modality] < 1
     assert sources["ehr"]["confidence"] == "calibrated"
     assert sources["rr"]["confidence"] == "calibrated"
-    assert sources["dn"]["confidence"] == "calibrated"
+    assert sources["dn"] is None
     timesteps = out["result"]["confidence"]["ehrTimesteps"]
     assert len(timesteps) == 48 and all(0.5 <= g <= 1 for g in timesteps)
     assert out["result"]["confidence"]["noteSpans"] is None
-    mean = (unimodal["ehr"] + unimodal["rr"] + unimodal["dn"]) / 3
+    mean = (unimodal["ehr"] + unimodal["rr"]) / 2
     assert out["result"]["probability"] == pytest.approx(mean)
     assert out["result"]["received"]["mode"] == "readers"
 

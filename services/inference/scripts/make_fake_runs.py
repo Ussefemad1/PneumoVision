@@ -2,9 +2,10 @@
 
     python scripts/make_fake_runs.py <out-dir> [<readers-dir>]   # e.g. checkpoints/round3
 
-Builds one CMSMAFusion per task with the real architecture (BioBERT, ViT-small,
-LSTM; from the pretrained caches) and random fusion weights, saves it as
-<out-dir>/{mortality,phenotyping}/fake.pth.tar with a run.json in the model
+Builds one CMSMAFusion per task with the real architecture (LSTM, BioBERT and
+ViT-small for mortality; LSTM, RAD-DINO and BioBERT + LoRA for pneumonia-48h;
+from the pretrained caches) and random fusion weights, saves it as
+<out-dir>/{mortality,pneumonia-48h}/fake.pth.tar with a run.json in the model
 track's shape (argv, manifest_row.sha256). The service loads them exactly as
 the real runs, so memory and latency are representative -- the numbers they
 produce are meaningless. Never copy these to a demo server.
@@ -21,7 +22,7 @@ BERT = "dmis-lab/biobert-v1.1"
 
 _COMMON = [
     "--mode", "train", "--batch_size", "16", "--lr", "0.001",
-    "--ehr_encoder", "lstm", "--cxr_encoder", "vit_small_patch16_384", "--text_encoder", "biobert",
+    "--ehr_encoder", "lstm", "--text_encoder", "biobert",
     "--classifier", "mlp", "--loss", "bce", "--output_dim", "512", "--output_dim_cxr", "512",
     "--output_dim_rr", "512", "--fusion_type", "c-msma", "--data_pairs", "partial",
     "--ehr_confidence_threshold", "0.75", "--cxr_confidence_threshold", "0.75",
@@ -30,22 +31,27 @@ _COMMON = [
 #: Shaped like the real r3 runs' argv, parents and save_dir included.
 ARGV = {
     "mortality": [
-        *_COMMON, "--num_classes", "1", "--modalities", "EHR-CXR-RR",
+        *_COMMON, "--cxr_encoder", "vit_small_patch16_384", "--num_classes", "1", "--modalities", "EHR-CXR-RR",
         "--task", "in-hospital-mortality", "--labels_set", "mortality",
         "--load_ehr", "/content/drive/r2b-ehr.pth.tar", "--load_cxr", "/content/drive/r2b-cxr.pth.tar",
         "--load_rr", "/content/drive/r2b-rr.pth.tar", "--ehr_data_dir", "/content/ehr",
         "--save_dir", "/content/drive/r3/r3-fusion-901", "--resume", "--epochs", "100",
     ],
+    # As the real pneumonia-48h r3-fusion-001: RAD-DINO mean pooling, LoRA
+    # BioBERT with masked pooling, no discharge notes.
     "pneumonia": [
-        *_COMMON, "--num_classes", "25", "--modalities", "EHR-CXR-RR-DN",
-        "--task", "phenotyping", "--labels_set", "pheno", "--output_dim_dn", "512",
-        "--dn_confidence_threshold", "0.75",
+        *_COMMON, "--num_classes", "25", "--modalities", "EHR-CXR-RR",
+        "--task", "pneumonia-48h", "--labels_set", "pheno", "--output_dim_dn", "512",
+        "--cxr_encoder", "rad-dino", "--use_cls_token", "mean",
+        "--text_pooling", "masked", "--text_lora_rank", "8", "--text_lora_alpha", "16.0",
+        "--text_lora_dropout", "0.1", "--text_max_chunks", "4",
         "--load_ehr", "/content/drive/a.pth.tar", "--load_cxr", "/content/drive/b.pth.tar",
-        "--load_rr", "/content/drive/c.pth.tar", "--load_dn", "/content/drive/d.pth.tar",
+        "--load_rr", "/content/drive/c.pth.tar",
+        "--normalizer_state", "/content/PneumoVision/medpatch/normalizers/ihm_ts1.0.input_str_previous.start_time_zero.normalizer",
         "--save_dir", "/content/drive/r3/r3-fusion-902", "--resume", "--epochs", "100",
     ],
 }  # fmt: skip
-FOLDER = {"mortality": "mortality", "pneumonia": "phenotyping"}
+FOLDER = {"mortality": "mortality", "pneumonia": "pneumonia-48h"}
 RUN_ID = {"mortality": "r3-fusion-901", "pneumonia": "r3-fusion-902"}
 
 
@@ -95,13 +101,22 @@ def write_run(task: str, args, model, out: Path) -> Path:
 
 
 def share_bert(models: dict[str, Any]) -> None:
-    """Give both fake runs the same frozen BERT, as the real runs have (one
-    BioBERT; readers mode refuses text readers whose BERTs differ)."""
+    """Start both fake runs from the same BioBERT, as the real runs do: the
+    mortality BERT is the frozen BioBERT, the pneumonia one the same BioBERT
+    with LoRA adapters (its query/value layers wrapped), so only the base
+    weights are copied and the adapters stay the run's own."""
     import torch
 
     source = models["mortality"].text_model.bert.state_dict()
+    target = models["pneumonia"].text_model.bert
+    own = target.state_dict()
+    mapped = {}
+    for key in own:
+        base = key.replace(".base.", ".")
+        if base in source and source[base].shape == own[key].shape:
+            mapped[key] = source[base]
     with torch.no_grad():
-        models["pneumonia"].text_model.bert.load_state_dict(source)
+        target.load_state_dict({**own, **mapped})
 
 
 def write_fake_readers(models: dict[str, Any], out: Path, seed: int = 3) -> Path:

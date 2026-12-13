@@ -213,7 +213,7 @@ function OverviewTab({ stay }: { stay: StayDetail }) {
             <RiskGauge
               probability={stay.latestPredictions.pneumonia ?? null}
               label="Pneumonia"
-              sublabel="phenotype"
+              sublabel="first 48 h"
             />
           </Card>
         </div>

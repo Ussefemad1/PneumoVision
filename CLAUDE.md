@@ -72,18 +72,24 @@ by `npm run gen:ehr` — never hand-edit it. A test in
 
 ### Tasks
 
-| Platform task | medpatch task           | classes          | modalities    | fusion   |
-| ------------- | ----------------------- | ---------------- | ------------- | -------- |
-| `mortality`   | `in-hospital-mortality` | 1                | EHR-CXR-RR    | `c-msma` |
-| `pneumonia`   | `phenotyping`           | 25, **index 21** | EHR-CXR-RR-DN | `c-msma` |
+| Platform task | medpatch task           | classes          | modalities | fusion   |
+| ------------- | ----------------------- | ---------------- | ---------- | -------- |
+| `mortality`   | `in-hospital-mortality` | 1                | EHR-CXR-RR | `c-msma` |
+| `pneumonia`   | `pneumonia-48h`         | 25, **index 21** | EHR-CXR-RR | `c-msma` |
+
+`pneumonia-48h` (since 2026-12-13) is the phenotyping label set predicted from
+the **first 48 hours**, no discharge notes. Its readers differ from the paper's:
+CXR is RAD-DINO with `--use_cls_token mean`, RR is BioBERT + LoRA
+(`--text_pooling masked --text_lora_rank 8 --text_max_chunks 4`), normalizer
+`ihm_ts1.0…`. It replaced whole-stay `phenotyping` (EHR-CXR-RR-DN) on the site.
 
 Pneumonia is the CCS **phenotype** label
 `'Pneumonia (except that caused by tuberculosis or sexually transmitted disease)'`,
 not the CheXpert CXR finding. Class 22 is `'Respiratory failure; insufficiency;
 arrest (adult)'` — relevant to the project's framing and available if needed.
 
-**F8 leakage control** is already the upstream design: mortality trains on
-`EHR-CXR-RR` with discharge notes excluded. The API enforces the same rule
+**F8 leakage control** is already the upstream design: mortality and
+pneumonia-48h train on `EHR-CXR-RR` with discharge notes excluded. The API enforces the same rule
 server-side (`NOTE_TYPES_BY_TASK` in `packages/shared`), unit-tested.
 
 Round 3 is `c-msma` for **both** tasks. The phenotyping paper script passes
@@ -107,8 +113,9 @@ A dict with `epoch`, `state_dict`, `best_auroc`, `optimizer`, plus `weights`
 
 - **Round 3 (MedPatch fusion, `c-msma`) is done for both tasks** on real
   data: mortality `r3-fusion-001` (EHR-CXR-RR, test AUROC 0.865) and pneumonia
-  `r3-fusion-002` (EHR-CXR-RR-DN, phenotype 21, test AUROC 0.900), both with
-  head `late` chosen on validation. The inference service **serves them**:
+  `r3-fusion-001` of the pneumonia-48h manifest (EHR-CXR-RR, phenotype 21, test
+  AUROC 0.826), both with head `late` chosen on validation. (The whole-stay
+  phenotyping run `r3-fusion-002`, 0.900, is no longer served.) The inference service **serves them**:
   `INFERENCE_MODE=fusion` (`services/inference/app/fusion.py`) rebuilds each
   run from its `run.json`, refuses a sha256 / BERT / θ mismatch, and reports
   an uncalibrated probability. `readers` (Round 1 + 2b readers, plain average)
@@ -129,7 +136,7 @@ A dict with `epoch`, `state_dict`, `best_auroc`, `optimizer`, plus `weights`
   2b and 3 are recorded in the run manifest (`runs/manifest.csv` on Drive,
   schema in `tools/pv/manifest.py`). `checkpoints/` here stays empty and
   gitignored; on the server the Round 3 files are copied to
-  `checkpoints/round3/{mortality,phenotyping}/` (`infra/aws/copy-checkpoints.md`).
+  `checkpoints/round3/{mortality,pneumonia-48h}/` (`infra/aws/copy-checkpoints.md`).
 - The `--cxr_encoder` / DenseNet defect is **fixed** (defect 6 in
   `docs/cxr_progress_notes.md`); `CXR_encoder` builds the ViT.
 - **The CXR projection defect is fixed.** `CMSMAFusion` used to read

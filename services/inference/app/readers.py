@@ -29,14 +29,20 @@ logger = logging.getLogger("pneumovision.inference.readers")
 
 Modality = Literal["ehr", "cxr", "rr", "dn"]
 
-# Pneumonia is CCS phenotype index 21 of the 25 phenotyping outputs.
+# Pneumonia is CCS phenotype index 21 of the 25 pneumonia-48h (phenotyping) outputs.
 PNEUMONIA_INDEX = 21
 TEXT_MODEL = "dmis-lab/biobert-v1.1"
 
 _COMMON_ARGS = ["--classifier", "mlp", "--loss", "bce", "--data_pairs", "paired"]
 _TEXT_ARGS = ["--text_encoder", "biobert", "--bert_model_name", TEXT_MODEL]
 _MORTALITY_ARGS = ["--task", "in-hospital-mortality", "--num_classes", "1", "--labels_set", "mortality"]
-_PHENO_ARGS = ["--task", "phenotyping", "--num_classes", "25", "--labels_set", "pheno"]
+# The pneumonia task: medpatch's first-48-hours phenotyping (25 labels).
+_P48_ARGS = ["--task", "pneumonia-48h", "--num_classes", "25", "--labels_set", "pheno"]
+#: Farida's pneumonia-48h RR reader: LoRA on BioBERT, masked mean pooling.
+_LORA_ARGS = [
+    "--text_pooling", "masked", "--text_lora_rank", "8", "--text_lora_alpha", "16.0",
+    "--text_lora_dropout", "0.1", "--text_max_chunks", "4",
+]  # fmt: skip
 # --use_cls_token cls: the CXR classifier reads the CLS token, as in every
 # released CXR script (scripts/*/Unimodal/CXR.sh) and Youssef's Round 2/2b
 # args. The argparse default ("mean") pools all 577 tokens instead and gives
@@ -44,6 +50,11 @@ _PHENO_ARGS = ["--task", "phenotyping", "--num_classes", "25", "--labels_set", "
 _CXR_ARGS = [
     "--fusion_type", "unimodal_cxr", "--modalities", "EHR-CXR",
     "--cxr_encoder", "vit_small_patch16_384", "--use_cls_token", "cls",
+]
+#: Norhan's pneumonia-48h CXR reader: RAD-DINO, mean over all tokens.
+_CXR_RADDINO_ARGS = [
+    "--fusion_type", "unimodal_cxr", "--modalities", "EHR-CXR",
+    "--cxr_encoder", "rad-dino", "--use_cls_token", "mean",
 ]
 
 
@@ -56,7 +67,7 @@ class ReaderSpec:
     args: list[str]
     # Relative to CHECKPOINT_DIR.
     checkpoint: str
-    # Which output to read: 0 for mortality, PNEUMONIA_INDEX for phenotyping.
+    # Which output to read: 0 for mortality, PNEUMONIA_INDEX for pneumonia.
     output_index: int
     # Held-out test AUROC for this task's output, from the training logs.
     # None when the trainer has not reported one yet.
@@ -86,22 +97,9 @@ READERS: list[ReaderSpec] = [
         # Caroll's run loaded the task-matched normalizer (her fusion_main fix).
         normalizer="ihm_ts1.0.input_str_previous.start_time_zero.normalizer",
     ),
-    ReaderSpec(
-        key="ehr-pneumonia",
-        modality="ehr",
-        task="pneumonia",
-        label="EHR reader (LSTM)",
-        args=["--fusion_type", "unimodal_ehr", "--modalities", "EHR", "--ehr_encoder", "lstm", *_PHENO_ARGS],
-        checkpoint="phenotyping/r1/phenotyping/unimodal_ehr/"
-        "best_checkpoint_0.001_phenotyping_unimodal_ehr_EHR_paired.pth.tar",
-        output_index=PNEUMONIA_INDEX,
-        test_auroc=0.812,
-        normalizer="ph_ts1.0.input_str_previous.start_time_zero.normalizer",
-    ),
-    # Norhan's ViT-Small readers. Of the learning rates she ran, 3e-5 had the
-    # best validation AUROC (mortality: 0.723 vs 0.664 at 1e-4 and 0.558 at
-    # 1e-3; phenotyping: 0.702 mean over 25 labels, the only run). No test
-    # log came with them, so no test AUROC is shown yet.
+    # Norhan's ViT-Small mortality reader. Of the learning rates she ran, 3e-5
+    # had the best validation AUROC (0.723 vs 0.664 at 1e-4 and 0.558 at
+    # 1e-3). No test log came with it, so no test AUROC is shown yet.
     ReaderSpec(
         key="cxr-mortality",
         modality="cxr",
@@ -111,17 +109,6 @@ READERS: list[ReaderSpec] = [
         checkpoint="mortality/r1/in-hospital-mortality/unimodal_cxr/"
         "best_checkpoint_3e-05_in-hospital-mortality_unimodal_cxr_EHR-CXR_paired.pth.tar",
         output_index=0,
-        test_auroc=None,
-    ),
-    ReaderSpec(
-        key="cxr-pneumonia",
-        modality="cxr",
-        task="pneumonia",
-        label="Chest X-ray reader (ViT-Small)",
-        args=[*_CXR_ARGS, *_PHENO_ARGS],
-        checkpoint="phenotyping/r1/phenotyping/unimodal_cxr/"
-        "best_checkpoint_3e-05_phenotyping_unimodal_cxr_EHR-CXR_paired.pth.tar",
-        output_index=PNEUMONIA_INDEX,
         test_auroc=None,
     ),
     ReaderSpec(
@@ -135,27 +122,45 @@ READERS: list[ReaderSpec] = [
         output_index=0,
         test_auroc=0.730,
     ),
+    # Pneumonia: the first-48-hours phenotyping task (medpatch
+    # ``pneumonia-48h``, 25 labels, pneumonia = class 21), the readers the
+    # pneumonia-48h Round 3 run descends from. Test AUROCs are for class 21.
+    ReaderSpec(
+        key="ehr-pneumonia",
+        modality="ehr",
+        task="pneumonia",
+        label="EHR reader (LSTM)",
+        args=["--fusion_type", "unimodal_ehr", "--modalities", "EHR", "--ehr_encoder", "lstm", *_P48_ARGS],
+        checkpoint="pneumonia-48h/r1/pneumonia-48h/unimodal_ehr/"
+        "best_checkpoint_0.001_pneumonia-48h_unimodal_ehr_EHR_paired.pth.tar",
+        output_index=PNEUMONIA_INDEX,
+        test_auroc=0.789,
+        # fusion_main.py's default for pneumonia-48h (normalizer_state None).
+        normalizer="ihm_ts1.0.input_str_previous.start_time_zero.normalizer",
+    ),
+    # Norhan's RAD-DINO reader, mean-pooled over all tokens.
+    ReaderSpec(
+        key="cxr-pneumonia",
+        modality="cxr",
+        task="pneumonia",
+        label="Chest X-ray reader (RAD-DINO)",
+        args=[*_CXR_RADDINO_ARGS, *_P48_ARGS],
+        checkpoint="pneumonia-48h/r1/pneumonia-48h/unimodal_cxr/"
+        "best_checkpoint_3e-05_pneumonia-48h_unimodal_cxr_EHR-CXR_paired.pth.tar",
+        output_index=PNEUMONIA_INDEX,
+        test_auroc=0.747,
+    ),
+    # Farida's BioBERT + LoRA reader (masked pooling, first 4 chunks).
     ReaderSpec(
         key="rr-pneumonia",
         modality="rr",
         task="pneumonia",
-        label="Radiology-report reader (BioBERT)",
-        args=["--fusion_type", "unimodal_rr", "--modalities", "EHR-RR", *_TEXT_ARGS, *_PHENO_ARGS],
-        checkpoint="phenotyping/r1/phenotyping/unimodal_rr/"
-        "best_checkpoint_0.00012225031390095305_phenotyping_unimodal_rr_EHR-RR_paired.pth.tar",
+        label="Radiology-report reader (BioBERT + LoRA)",
+        args=["--fusion_type", "unimodal_rr", "--modalities", "EHR-RR", *_TEXT_ARGS, *_LORA_ARGS, *_P48_ARGS],
+        checkpoint="pneumonia-48h/r1/pneumonia-48h/unimodal_rr/"
+        "best_checkpoint_0.0002_pneumonia-48h_unimodal_rr_EHR-RR_paired.pth.tar",
         output_index=PNEUMONIA_INDEX,
-        test_auroc=0.859,
-    ),
-    ReaderSpec(
-        key="dn-pneumonia",
-        modality="dn",
-        task="pneumonia",
-        label="Discharge-note reader (BioBERT)",
-        args=["--fusion_type", "unimodal_dn", "--modalities", "EHR-DN", *_TEXT_ARGS, *_PHENO_ARGS],
-        checkpoint="phenotyping/r1/phenotyping/unimodal_dn/"
-        "best_checkpoint_0.00012225031390095305_phenotyping_unimodal_dn_EHR-DN_paired.pth.tar",
-        output_index=PNEUMONIA_INDEX,
-        test_auroc=0.897,
+        test_auroc=0.803,
     ),
 ]
 
@@ -167,12 +172,11 @@ READERS: list[ReaderSpec] = [
 # classifier at start-up.
 _CONFIDENCE: dict[str, tuple[str, bool]] = {
     "ehr-mortality": ("mortality/r2b/temp_c-unimodal_ehr.pth.tar", True),
-    "ehr-pneumonia": ("phenotyping/r2b/temp_c-unimodal_ehr.pth.tar", True),
+    "ehr-pneumonia": ("pneumonia-48h/r2b/temp_c-unimodal_ehr.pth.tar", True),
     "cxr-mortality": ("mortality/r2b/temp_c-unimodal_cxr.pth.tar", True),
-    "cxr-pneumonia": ("phenotyping/r2b/temp_c-unimodal_cxr.pth.tar", True),
+    "cxr-pneumonia": ("pneumonia-48h/r2b/temp_c-unimodal_cxr.pth.tar", True),
     "rr-mortality": ("mortality/r2b/temp_c-unimodal_rr.pth.tar", True),
-    "rr-pneumonia": ("phenotyping/r2b/temp_c-unimodal_rr.pth.tar", True),
-    "dn-pneumonia": ("phenotyping/r2b/temp_c-unimodal_dn.pth.tar", True),
+    "rr-pneumonia": ("pneumonia-48h/r2b/temp_c-unimodal_rr.pth.tar", True),
 }
 READERS = [
     replace(spec, confidence_checkpoint=path, calibrated=calibrated)
@@ -265,7 +269,7 @@ def ehr_rows(
     """The hourly grid as timeseries rows: ``[Hours, 17 channels...]``.
 
     ``hours`` caps the rows read (the 48 h mortality window); None reads them
-    all (phenotyping, which was trained on the whole stay).
+    all (whole-stay phenotyping; the served tasks both read 48 h).
 
     Row ``i`` is hour bin ``i`` of the window. Its time is ``i + 0.5`` so the
     discretizer's ``int(t / timestep - eps)`` places it in bin ``i``. Hours
@@ -494,14 +498,13 @@ def load_readers(
         model.load_state_dict(checkpoint["state_dict"], strict=True)
         del checkpoint
 
-        # The BERT inside every text model is frozen and identical, so they
-        # share one copy (~440 MB instead of several) once confirmed equal.
+        # Text models whose BERT is the same frozen BioBERT share one copy
+        # (~440 MB instead of several) once confirmed equal. A LoRA reader
+        # (the pneumonia RR reader) has its own adapted BERT and keeps it.
         if text_encoder is not None:
             if shared_bert is None:
                 shared_bert = text_encoder.bert
-            else:
-                if not _same_weights(shared_bert, text_encoder.bert):
-                    raise RuntimeError(f"{spec.key}: {path} has a different frozen BERT")
+            elif _same_weights(shared_bert, text_encoder.bert):
                 text_encoder.bert = shared_bert
         return model.to(device).eval(), args, text_encoder
 

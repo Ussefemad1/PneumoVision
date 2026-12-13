@@ -40,7 +40,10 @@ bash infra/aws/data-guard.sh "$REPO" || fail "data-safety guard refused (see the
 step "Checkpoints (INFERENCE_MODE=$MODE)"
 case "$MODE" in
   fusion)
-    for task in mortality phenotyping; do
+    if [[ -d checkpoints/round3/phenotyping ]]; then
+      echo "  note: checkpoints/round3/phenotyping/ is no longer served (pneumonia is pneumonia-48h now); it can be deleted"
+    fi
+    for task in mortality pneumonia-48h; do
       dir="checkpoints/round3/$task"
       [[ -f "$dir/run.json" ]] || fail "missing $dir/run.json (infra/aws/copy-checkpoints.md)"
       mapfile -t ckpts < <(find "$dir" -maxdepth 1 -name '*.pth.tar' -type f)
@@ -70,7 +73,7 @@ case "$MODE" in
 import re, pathlib
 src = pathlib.Path("services/inference/app/readers.py").read_text(encoding="utf-8")
 # Every checkpoint path readers.py loads (relative to checkpoints/).
-paths = re.findall(r'"((?:mortality|phenotyping)/[^"]+\.pth\.tar)"', src)
+paths = re.findall(r'"((?:mortality|pneumonia-48h)/[^"]+\.pth\.tar)"', src)
 paths += ["".join(p) for p in re.findall(r'checkpoint="([^"]+)"\s*"([^"]+)"', src)]
 missing = sorted({p for p in paths if not (pathlib.Path("checkpoints") / p).is_file()})
 print("\n".join(missing))
@@ -155,6 +158,10 @@ echo "  healthy; inference: $(inference_health)"
 step "Start the API, the web app and nginx"
 "$COMPOSE" up -d --remove-orphans || fail "docker compose up failed"
 wait_healthy mongo redis inference api web nginx
+# nginx resolves its upstreams once, at start: recreated api/web containers get
+# new IPs and nginx would answer 502 until restarted.
+"$COMPOSE" restart nginx || fail "restarting nginx failed"
+wait_healthy nginx
 echo "  all healthy"
 
 step "HTTPS certificate"

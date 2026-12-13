@@ -4,8 +4,10 @@ One ``CMSMAFusion`` (``--fusion_type c-msma``) per task, each from a folder
 holding its checkpoint and the ``run.json`` the model track wrote
 (docs/REAL_INFERENCE_PLAN.md):
 
-    <FUSION_DIR>/mortality/    r3-fusion-001  EHR-CXR-RR
-    <FUSION_DIR>/phenotyping/  r3-fusion-002  EHR-CXR-RR-DN  (pneumonia = class 21)
+    <FUSION_DIR>/mortality/      r3-fusion-001  EHR-CXR-RR  in-hospital-mortality
+    <FUSION_DIR>/pneumonia-48h/  r3-fusion-001  EHR-CXR-RR  pneumonia-48h (pneumonia = class 21)
+
+(Each task has its own manifest, so both runs are r3-fusion-001.)
 
 Nothing here reimplements training code. The model is rebuilt from the run's
 own ``argv`` with medpatch's parser (dropping ``--load_*``, ``--resume`` and
@@ -42,12 +44,14 @@ logger = logging.getLogger("pneumovision.inference.fusion")
 #: Platform task -> (folder under FUSION_DIR, medpatch --task, output index).
 TASKS: dict[Task, tuple[str, str, int]] = {
     "mortality": ("mortality", "in-hospital-mortality", 0),
-    # Pneumonia is CCS phenotype class 21 of the 25 phenotyping outputs.
-    "pneumonia": ("phenotyping", "phenotyping", 21),
+    # Pneumonia is CCS phenotype class 21 of the 25 outputs of pneumonia-48h,
+    # the phenotyping labels predicted from the first 48 hours of the stay.
+    "pneumonia": ("pneumonia-48h", "pneumonia-48h", 21),
 }
 #: MSMA_Trainer.HEADS, in its order.
 HEADS = ("high", "low", "late", "combined", "less_combined")
-#: Phenotyping pads every stay to this many hourly rows (DataFusion.pad_zeros).
+#: Whole-stay phenotyping pads every stay to this many hourly rows
+#: (DataFusion.pad_zeros); the 48-hour tasks are not padded.
 PHENOTYPING_MIN_ROWS = 2646
 
 _DROP_WITH_VALUE = ("--save_dir",)
@@ -158,6 +162,11 @@ class StandaloneHead:
     test_auroc: float | None
     classifier: Any
     normalizer: Any | None = None
+    # CXR only: how the reader pooled the encoder's tokens (its
+    # --use_cls_token). CMSMAFusion's own CXR classifier always reads the CLS
+    # token, so a mean-pooled reader (the pneumonia-48h RAD-DINO one) is
+    # applied to the mean of the encoder's tokens, not to that input.
+    cxr_pooling: str = "cls"
 
 
 @dataclass
@@ -217,6 +226,12 @@ class FusionModel:
             classifier = getattr(self.fusion, f"{m.lower()}_classifier")
             classifier.register_forward_hook(keep(m))
             classifier.register_forward_pre_hook(keep_input(m))
+        if getattr(self.fusion, "cxr_model", None) is not None:
+            # The encoder's own output (all tokens), for a reader that pools
+            # differently from the fusion's CLS-token classifier input.
+            self.fusion.cxr_model.register_forward_hook(
+                lambda _m, _i, output: self._captured.__setitem__("CXR_out", output)
+            )
         self.fusion.missingness_classifier.register_forward_hook(keep("missingness"))
         self._share_frozen_reader_passes()
 
@@ -255,7 +270,9 @@ class FusionModel:
         from .readers import ReaderInputError  # noqa: PLC0415
 
         notes: list[str] = []
-        if self.task == "mortality":
+        whole_stay = self.args.task == "phenotyping"
+        if not whole_stay:
+            # in-hospital-mortality and pneumonia-48h: the first 48 hours.
             hours: int | None = EHR_WINDOW_HOURS
             end = float(EHR_WINDOW_HOURS)
         else:
@@ -273,7 +290,7 @@ class FusionModel:
         data = self.discretizer.transform(np.array(rows), end=end)[0]
         data = self.normalizer.transform(data)
         x, seq_lengths = pad_zeros([data], args=self.args)
-        if self.task == "pneumonia":
+        if whole_stay:
             notes.append(
                 f"Phenotyping was trained on the whole ICU stay; this request sent "
                 f"{data.shape[0]} h, padded with zeros to {max(PHENOTYPING_MIN_ROWS, data.shape[0])} "
@@ -317,6 +334,8 @@ class FusionModel:
         reports = [n.text for n in notes_in if n.type == "radiology" and n.text.strip()]
         rr = [" ".join(reports)]
         dn = [(dn_text(notes_in) or "")] if "DN" in self.modalities else None
+        if dn is None and dn_text(notes_in) is not None:
+            notes.append("Discharge notes were not used: this model does not read them.")
         if len(reports) > 1:
             notes.append(
                 f"{len(reports)} radiology reports were joined with a space, in the order "
@@ -404,7 +423,7 @@ class FusionModel:
             "ehr": req.ehr is not None,
             "cxr": cxr_bytes is not None,
             "rr": rr_text(notes_in) is not None,
-            "dn": self.task == "pneumonia" and dn_text(notes_in) is not None,
+            "dn": "DN" in self.modalities and dn_text(notes_in) is not None,
         }
         k = self.output_index
         out: dict[str, float] = {}
@@ -414,7 +433,7 @@ class FusionModel:
             if m == "ehr":
                 # The reader's own input: the 48-h window and the normalizer it
                 # was trained with (the mortality reader used ihm_*, the fusion
-                # the phenotyping default), through the shared LSTM.
+                # the fusion its own), through the shared LSTM.
                 rows = ehr_rows(req.ehr, self.discretizer)  # type: ignore[arg-type]
                 if not rows:
                     continue
@@ -423,6 +442,13 @@ class FusionModel:
                 x = torch.tensor(data[None], dtype=torch.float32, device=self.device)
                 feats = self.fusion.ehr_model(x, [x.shape[1]])
                 feats = feats[0] if isinstance(feats, tuple) else feats
+            elif m == "cxr" and head.cxr_pooling != "cls":
+                from models.fusion import cxr_pool  # type: ignore[import-not-found]  # noqa: PLC0415
+
+                tokens = captured.get("CXR_out")
+                if tokens is None:
+                    continue
+                feats = cxr_pool(tokens, head.cxr_pooling)
             else:
                 feats = captured.get(f"{m.upper()}_in")
                 if feats is None:
@@ -685,6 +711,7 @@ def attach_standalone(
                 test_auroc=entry["test_auroc"],
                 classifier=classifier.to(device).eval(),
                 normalizer=normalizer,
+                cxr_pooling=str(args.use_cls_token) if modality == "cxr" else "cls",
             )
             fm.standalone_detail[modality] = (
                 f"Round 1 head ({entry['source'].split('/')[-1]}) on the fusion's encoder, "
@@ -739,7 +766,7 @@ def warm_up(models: FusionModels) -> None:
     ehr = EhrInput(variables=["Heart Rate"], values=[[80.0]] + [[None]] * (EHR_WINDOW_HOURS - 1))
     for task in models.by_task:
         notes = [NoteInput(id="warm-rr", type="radiology", text="Synthetic warm-up report.")]
-        if task == "pneumonia":
+        if "DN" in models.by_task[task].modalities:
             notes.append(NoteInput(id="warm-dn", type="discharge", text="Synthetic warm-up summary."))
         models.score(PredictRequest(task=task, ehr=ehr, notes=notes), cxr_bytes=buffer.getvalue())
 

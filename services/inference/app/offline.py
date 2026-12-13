@@ -1,7 +1,8 @@
 """Pretrained caches baked into the image, used offline at runtime.
 
-``Text_encoder`` calls ``BertModel.from_pretrained(bert_model_name)`` and the
-CXR encoder ``timm.create_model(name, pretrained=True)``. Both fetch weights
+``Text_encoder`` calls ``BertModel.from_pretrained(bert_model_name)``, the
+ViT CXR encoder ``timm.create_model(name, pretrained=True)`` and the RAD-DINO
+CXR encoder ``AutoModel.from_pretrained("microsoft/rad-dino")``. All fetch weights
 that the trained checkpoint then overwrites, so the service only needs them to
 *exist*. The Docker image bakes them into ``HF_HOME`` (``scripts/bake_caches.py``)
 and runs with ``HF_HUB_OFFLINE=1``; :func:`check_caches` makes a missing cache
@@ -17,6 +18,9 @@ import os
 #: ``bert_model_name``; ``--cxr_encoder`` of every CXR reader).
 BERT_MODEL = "dmis-lab/biobert-v1.1"
 CXR_TIMM_MODEL = "vit_small_patch16_384"
+#: Hugging Face (non-timm) vision backbones: RAD-DINO, the pneumonia CXR encoder
+#: (medpatch/models/cxr_encoder.py, RadDinoEncoder.HF_NAME).
+CXR_HF_MODELS = ["microsoft/rad-dino"]
 
 _WEIGHT_FILES = ("model.safetensors", "pytorch_model.bin")
 
@@ -41,7 +45,9 @@ def _cached(repo: str, filename: str) -> bool:
     return isinstance(try_to_load_from_cache(repo, filename), str)
 
 
-def missing_caches(bert_models: list[str], timm_models: list[str]) -> list[str]:
+def missing_caches(
+    bert_models: list[str], timm_models: list[str], hf_models: list[str] | tuple[str, ...] = ()
+) -> list[str]:
     """Which of the pretrained models are absent from the local HF cache."""
     missing = []
     for repo in bert_models:
@@ -53,15 +59,20 @@ def missing_caches(bert_models: list[str], timm_models: list[str]) -> list[str]:
         repo = timm_hub_repo(name)
         if not any(_cached(repo, f) for f in _WEIGHT_FILES):
             missing.append(f"{repo} (timm {name})")
+    for repo in hf_models:
+        if not _cached(repo, "config.json") or not any(_cached(repo, f) for f in _WEIGHT_FILES):
+            missing.append(repo)
     return missing
 
 
-def check_caches(bert_models: list[str], timm_models: list[str]) -> None:
+def check_caches(
+    bert_models: list[str], timm_models: list[str], hf_models: list[str] | tuple[str, ...] = ()
+) -> None:
     """Raise when running offline without a baked cache. Online it is a no-op:
     a local run may still download them, as training did."""
     if not offline():
         return
-    missing = missing_caches(bert_models, timm_models)
+    missing = missing_caches(bert_models, timm_models, hf_models)
     if missing:
         raise RuntimeError(
             "HF_HUB_OFFLINE=1 but these pretrained caches are missing under "

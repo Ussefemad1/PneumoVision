@@ -21,9 +21,9 @@ import type { EhrPayload, NotePayload } from '../lib/inferenceClient.js';
  * **F8 (leakage control)** is enforced here and nowhere else:
  *
  *  1. Only data timestamped **strictly before** `cutoffTime` is included.
- *  2. Discharge notes are dropped for `mortality` regardless of timing —
- *     they describe the outcome being predicted. This matches the upstream
- *     training setup, where mortality trains on EHR-CXR-RR only.
+ *  2. Discharge notes are dropped for both tasks regardless of timing —
+ *     they describe the outcome being predicted. This matches the training
+ *     setup: mortality and pneumonia-48h both train on EHR-CXR-RR only.
  *
  * Both rules are unit-tested. Any future caller that bypasses this module
  * bypasses the leakage guarantee, so route handlers must not query the
