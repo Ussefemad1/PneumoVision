@@ -4,7 +4,6 @@ import { Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../app/auth.jsx';
 import { apiErrorMessage } from '../lib/api.js';
 import { Button } from '../components/ui.jsx';
-import { Icon } from '../components/icons.jsx';
 import { LogoMark, Wordmark } from '../components/Logo.jsx';
 
 /**
@@ -131,11 +130,6 @@ export function LoginPage() {
           </Button>
 
           {/* TODO(phase-3): TOTP step at /login/mfa, mandatory for admin. */}
-
-          <p className="flex items-center justify-center gap-2 text-xs text-ink-muted">
-            <Icon name="shield" size={14} className="flex-none" />
-            Research prototype · not a medical device
-          </p>
         </form>
       </div>
     </div>

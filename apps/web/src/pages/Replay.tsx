@@ -141,7 +141,7 @@ export function ReplayPage() {
       <header>
         <h1 className="text-[28px] font-bold tracking-[-0.02em] text-ink">ICU Replay</h1>
         <p className="mt-1.5 text-ink-secondary">
-          Step a past stay forward hour by hour and watch the risk move. Demo only.
+          Step a past stay forward hour by hour and watch the risk move.
         </p>
       </header>
 

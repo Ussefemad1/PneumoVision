@@ -17,7 +17,6 @@ import { cn } from '../lib/cn.js';
 import { durationMs, percent, shortDateTime } from '../lib/format.js';
 import { riskBand } from '../lib/risk.js';
 import { AlphaContributionChart } from '../components/charts.jsx';
-import { Disclaimer } from '../components/Disclaimer.jsx';
 import { ReceivedInputs } from '../features/analyze/ReceivedInputs.jsx';
 import { RiskGauge } from '../components/risk.jsx';
 import { Button, Card, Chip, ErrorState, Skeleton } from '../components/ui.jsx';
@@ -392,8 +391,6 @@ export function PredictionReportPage() {
       </div>
 
       <ReceivedInputs prediction={data} />
-
-      <Disclaimer />
     </div>
   );
 }
