@@ -99,7 +99,8 @@ export function DashboardPage() {
         ) : rows.length === 0 ? (
           <EmptyState
             icon="◎"
-            title={all.length ? 'No stays match these filters' : 'No active stays'}
+            title={all.length ? 'No stays match these filters' : 'No patients assigned to you yet'}
+            description={all.length ? undefined : 'An admin assigns ward patients to doctors.'}
           />
         ) : (
           <div className="w-full min-w-0 overflow-x-auto">

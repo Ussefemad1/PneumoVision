@@ -8,6 +8,10 @@ import { Schema, model, type HydratedDocument, type InferSchemaType } from 'mong
 const staySchema = new Schema(
   {
     patientId: { type: Schema.Types.ObjectId, ref: 'Patient', required: true, index: true },
+    // The doctor this stay is assigned to. Doctors see only their own stays;
+    // the admin assigns them (Patients page), ad-hoc stays belong to whoever
+    // ran the analysis. Null until assigned.
+    doctorId: { type: Schema.Types.ObjectId, ref: 'User', default: null, index: true },
     ward: { type: String, required: true, trim: true, maxlength: 40 },
     bedLabel: { type: String, required: true, trim: true, maxlength: 20 },
     admittedAt: { type: Date, required: true },

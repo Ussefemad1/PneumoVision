@@ -31,6 +31,7 @@ export const ACTIVITY_ACTIONS = [
   'user.create',
   'user.update',
   'user.reset_password',
+  'patient.assign',
   'analysis.run',
   'prediction.run',
 ] as const;

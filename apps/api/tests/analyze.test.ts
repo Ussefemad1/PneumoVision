@@ -217,14 +217,16 @@ beforeEach(async () => {
   await clearCollections();
   await PatientModel.init();
   received = [];
-  await UserModel.create({
+  doctorId = await UserModel.create({
     email: 'clinician@pneumovision.local',
     passwordHash: await hashPassword(PASSWORD),
     name: 'Dr Demo',
     role: 'doctor',
-  });
+  }).then((u) => u._id);
   cookie = await signIn(app);
 });
+
+let doctorId: mongoose.Types.ObjectId;
 
 const analyze = (target = app) => request(target).post('/api/v1/analyze').set('Cookie', cookie);
 
@@ -451,6 +453,7 @@ describe('POST /analyze — ad-hoc stays', () => {
       bedLabel: 'M-02',
       admittedAt: new Date(Date.now() - 86_400_000),
       availability: { ehr: false, cxr: false, notes: false },
+      doctorId,
     });
     const res = await analyze()
       .field('task', 'pneumonia')
@@ -459,6 +462,22 @@ describe('POST /analyze — ad-hoc stays', () => {
     await predictionFor(res);
     expect(res.body.data.stayId).toBe(String(stay._id));
     expect((await StayModel.findById(stay._id).lean())!.availability.notes).toBe(true);
+  });
+
+  it("404s for another doctor's stay", async () => {
+    const stay = await StayModel.create({
+      patientId: new mongoose.Types.ObjectId(),
+      ward: 'MICU',
+      bedLabel: 'M-09',
+      admittedAt: new Date(Date.now() - 86_400_000),
+      availability: { ehr: false, cxr: false, notes: false },
+      doctorId: new mongoose.Types.ObjectId(),
+    });
+    const res = await analyze()
+      .field('task', 'pneumonia')
+      .field('stayId', String(stay._id))
+      .field('notesJson', JSON.stringify([{ type: 'radiology', text: RADIOLOGY }]));
+    expect(res.status).toBe(404);
   });
 
   it('404s for an unknown stayId', async () => {
@@ -520,6 +539,7 @@ describe('GET /analyses', () => {
       bedLabel: 'M-03',
       admittedAt: new Date(Date.now() - 86_400_000),
       availability: { ehr: false, cxr: false, notes: false },
+      doctorId,
     });
     await predictionFor(await runNote().field('stayId', String(stay._id)));
 
@@ -730,6 +750,7 @@ describe('POST /stays/:id/predictions', () => {
       bedLabel: 'M-03',
       admittedAt: new Date(Date.now() - 86_400_000),
       availability: { ehr: false, cxr: true, notes: false },
+      doctorId,
     });
     await ImageModel.create({
       stayId: stay._id,

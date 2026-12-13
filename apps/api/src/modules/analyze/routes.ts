@@ -296,6 +296,8 @@ async function createAdhocStay(createdBy: Types.ObjectId, admittedAt: Date) {
     ward: ADHOC_WARD,
     bedLabel: 'ANALYZE',
     admittedAt,
+    // An ad-hoc patient belongs to the doctor who ran the analysis.
+    doctorId: createdBy,
     status: 'adhoc',
     availability: { ehr: false, cxr: false, notes: false },
   });
@@ -385,7 +387,9 @@ export function analyzeRoutes(
         );
       }
 
-      const existing = stayId ? await StayModel.findById(stayId) : null;
+      const existing = stayId
+        ? await StayModel.findOne({ _id: stayId, doctorId: requestedBy })
+        : null;
       if (stayId && !existing) throw ApiError.notFound('Stay');
       const stay = existing ?? (await createAdhocStay(requestedBy, submittedAt));
 

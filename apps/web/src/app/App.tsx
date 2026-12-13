@@ -8,6 +8,7 @@ import { AnalysesPage } from '../pages/Analyses.jsx';
 import { AnalyzePage } from '../pages/Analyze.jsx';
 import { DashboardPage } from '../pages/Dashboard.jsx';
 import { ActivityPage } from '../pages/Activity.jsx';
+import { AssignmentsPage } from '../pages/Assignments.jsx';
 import { PatientsPage } from '../pages/Patients.jsx';
 import { LoginPage } from '../pages/Login.jsx';
 import { PredictionReportPage } from '../pages/PredictionReport.jsx';
@@ -52,6 +53,7 @@ export function App() {
                 {/* Site administration: admins only. */}
                 <Route element={<RequireRole role="admin" />}>
                   <Route path="/users" element={<UsersPage />} />
+                  <Route path="/assignments" element={<AssignmentsPage />} />
                   <Route path="/activity" element={<ActivityPage />} />
                 </Route>
               </Route>

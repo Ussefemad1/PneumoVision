@@ -1,6 +1,6 @@
 import type { Server as SocketServer } from 'socket.io';
 
-import type { AlertDoc, PredictionDoc } from '../db/models.js';
+import { StayModel, type AlertDoc, type PredictionDoc } from '../db/models.js';
 
 /**
  * Realtime fan-out.
@@ -53,11 +53,24 @@ export class SocketBus implements RealtimeBus {
   }
 
   alertCreated(alert: AlertDoc): void {
-    this.io.emit('alert:new', this.serialiseAlert(alert));
+    this.toStayDoctor(alert, 'alert:new');
   }
 
   alertUpdated(alert: AlertDoc): void {
-    this.io.emit('alert:updated', this.serialiseAlert(alert));
+    this.toStayDoctor(alert, 'alert:updated');
+  }
+
+  /** Alerts go only to the doctor the stay is assigned to (and its stay room). */
+  private toStayDoctor(alert: AlertDoc, event: string): void {
+    const payload = this.serialiseAlert(alert);
+    this.io.to(stayRoom(String(alert.stayId))).emit(event, payload);
+    void StayModel.findById(alert.stayId)
+      .select('doctorId')
+      .lean()
+      .then((stay) => {
+        if (stay?.doctorId) this.io.to(userRoom(String(stay.doctorId))).emit(event, payload);
+      })
+      .catch(() => undefined);
   }
 
   vitalsAppended(stayId: string, point: { ts: string; values: Record<string, unknown> }): void {

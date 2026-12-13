@@ -6,6 +6,7 @@ import type { Env } from '../config/env.js';
 import { ACCESS_COOKIE, verifyAccessToken, type TokenKeys } from '../lib/tokens.js';
 import type { Logger } from '../lib/logger.js';
 import { stayRoom, userRoom, wardRoom } from './bus.js';
+import { canSeeStay } from '../lib/access.js';
 
 /** What we attach to each authenticated socket. */
 interface SocketData {
@@ -67,9 +68,12 @@ export function createSocketServer(
 
     // Clients subscribe to the stay they are viewing and the ward they are
     // watching; everything else is filtered server-side by room.
+    // Only a stay assigned to this doctor can be followed.
     socket.on('subscribe:stay', (stayId: unknown) => {
       if (typeof stayId === 'string' && /^[0-9a-f]{24}$/i.test(stayId)) {
-        void socket.join(stayRoom(stayId));
+        void canSeeStay(String(socket.data.userId), stayId)
+          .then((allowed) => (allowed ? socket.join(stayRoom(stayId)) : undefined))
+          .catch(() => undefined);
       }
     });
 
