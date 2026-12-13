@@ -333,7 +333,7 @@ export async function seedDemoData(env: Env, logger: Logger): Promise<SeedResult
   const admin = await UserModel.create({
     email: env.SEED_ADMIN_EMAIL,
     passwordHash: await hashPassword(env.SEED_ADMIN_PASSWORD),
-    name: 'Demo Administrator',
+    name: 'Administrator',
     role: 'admin',
   });
   // The clinician account only when its password is configured (DEMO_MODE
