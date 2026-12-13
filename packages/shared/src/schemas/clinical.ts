@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import {
+  ACTIVITY_ACTIONS,
   ALERT_SEVERITIES,
   ALERT_STATUSES,
   CXR_VIEWS,
@@ -29,6 +30,54 @@ export const currentUser = z.object({
   role: roleSchema,
 });
 export type CurrentUser = z.infer<typeof currentUser>;
+
+// ── User administration (admin only) ────────────────────────────────────────
+
+export const userAccount = z.object({
+  id: objectId,
+  email: z.string().email(),
+  name: z.string(),
+  role: roleSchema,
+  isActive: z.boolean(),
+  lastLoginAt: isoDateTime.nullable(),
+  createdAt: isoDateTime,
+});
+export type UserAccount = z.infer<typeof userAccount>;
+
+export const createUserRequest = z
+  .object({
+    email: z.string().trim().toLowerCase().email().max(254),
+    name: z.string().trim().min(2).max(120),
+    role: roleSchema,
+  })
+  .strict();
+export type CreateUserRequest = z.infer<typeof createUserRequest>;
+
+export const updateUserRequest = z
+  .object({
+    name: z.string().trim().min(2).max(120).optional(),
+    role: roleSchema.optional(),
+    isActive: z.boolean().optional(),
+  })
+  .strict()
+  .refine((v) => Object.keys(v).length > 0, 'nothing to update');
+export type UpdateUserRequest = z.infer<typeof updateUserRequest>;
+
+/** A new or reset password is returned exactly once, never stored in clear. */
+export const userWithPassword = z.object({ user: userAccount, password: z.string() });
+export type UserWithPassword = z.infer<typeof userWithPassword>;
+
+// ── Activity log (admin only) ───────────────────────────────────────────────
+
+export const activityEvent = z.object({
+  id: objectId,
+  at: isoDateTime,
+  action: z.enum(ACTIVITY_ACTIONS),
+  actor: z.object({ id: objectId, name: z.string(), role: roleSchema }).nullable(),
+  /** Human-readable, never clinical content (no note text, no values). */
+  summary: z.string(),
+});
+export type ActivityEvent = z.infer<typeof activityEvent>;
 
 // ── Patients ─────────────────────────────────────────────────────────────────
 

@@ -6,13 +6,35 @@
  * value — a mismatch here silently corrupts inference inputs.
  */
 
-/** RBAC roles (Section 7: deny by default, object-level checks per role). */
-export const ROLES = ['admin', 'clinician', 'radiologist', 'researcher'] as const;
+/**
+ * RBAC roles (deny by default). Two only:
+ *  - `doctor`: the clinical work — ward, patients, analyses, alerts, replay.
+ *  - `admin`: manages the site — users, every doctor's analyses (read-only
+ *    list), the activity log. An admin is not a clinician: no patient
+ *    records, no reports, cannot run an analysis.
+ * Accounts stored with the retired roles (clinician, radiologist, researcher)
+ * are migrated to `doctor` at API start-up.
+ */
+export const ROLES = ['admin', 'doctor'] as const;
 export type Role = (typeof ROLES)[number];
 
-/** Roles allowed to read identifiable clinical content. `researcher` is not one
- *  of them — it sees pseudonymised and aggregate data only, never note text. */
-export const CLINICAL_ROLES: readonly Role[] = ['admin', 'clinician', 'radiologist'];
+/** Roles allowed to read and act on clinical content. */
+export const CLINICAL_ROLES: readonly Role[] = ['doctor'];
+
+/** Roles that existed before the two-role model; migrated to `doctor`. */
+export const RETIRED_ROLES = ['clinician', 'radiologist', 'researcher'] as const;
+
+/** Activity-log actions (admin's Activity page). */
+export const ACTIVITY_ACTIONS = [
+  'auth.login',
+  'auth.login_failed',
+  'user.create',
+  'user.update',
+  'user.reset_password',
+  'analysis.run',
+  'prediction.run',
+] as const;
+export type ActivityAction = (typeof ACTIVITY_ACTIONS)[number];
 
 /**
  * Prediction tasks.

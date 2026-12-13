@@ -184,7 +184,8 @@ const TIME_COLUMNS: Record<string, 'hour' | 'ts'> = { hour: 'hour', ts: 'ts', ti
 /** First column of an extracted MIMIC `*_timeseries.csv`: hours since ICU admission. */
 const MIMIC_TIME_COLUMN = 'Hours';
 
-const csvCell = (value: string) => (/[",\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value);
+const csvCell = (value: string) =>
+  /[",\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
 
 /**
  * An extracted MIMIC timeseries as hourly rows with `hour` offsets.
@@ -231,7 +232,12 @@ export function parseEhrCsv(text: string): ParsedEhrCsv {
 
   const header = lines[0] ? splitCsvLine(lines[0].raw) : [];
   if (header[0]?.trim() === MIMIC_TIME_COLUMN) {
-    return parseEhrCsv(mimicTimeseriesToHourly(header, lines.slice(1).map((l) => l.raw)));
+    return parseEhrCsv(
+      mimicTimeseriesToHourly(
+        header,
+        lines.slice(1).map((l) => l.raw),
+      ),
+    );
   }
   const timeIndex = header.findIndex((h) => h.toLowerCase() in TIME_COLUMNS);
   if (timeIndex < 0) {

@@ -18,12 +18,21 @@ import { useAuth } from './auth.jsx';
  * responsively hidden.
  */
 
-const NAV: { to: string; label: string; icon: IconName; end?: boolean | undefined }[] = [
+type NavItem = { to: string; label: string; icon: IconName; end?: boolean | undefined };
+
+/** A doctor's workspace: the clinical pages. */
+const DOCTOR_NAV: NavItem[] = [
   { to: '/', label: 'Overview', icon: 'grid', end: true },
   { to: '/patients', label: 'Patients', icon: 'users' },
   { to: '/analyze', label: 'Analyses', icon: 'history' },
   { to: '/alerts', label: 'Alerts', icon: 'bell' },
-  { to: '/models', label: 'Models', icon: 'chart' },
+];
+
+/** An admin's workspace: accounts, oversight, the activity log. No patient data. */
+const ADMIN_NAV: NavItem[] = [
+  { to: '/users', label: 'Users', icon: 'users' },
+  { to: '/analyze', label: 'All analyses', icon: 'history' },
+  { to: '/activity', label: 'Activity log', icon: 'pulse' },
 ];
 
 /** Browser-tab title per route, so a page change is announced and history entries are distinct. */
@@ -33,7 +42,8 @@ const PAGE_TITLES: [RegExp, string][] = [
   [/^\/analyze\/new/, 'New analysis'],
   [/^\/analyze/, 'Analyses'],
   [/^\/alerts/, 'Alerts'],
-  [/^\/models/, 'Models'],
+  [/^\/users/, 'Users'],
+  [/^\/activity/, 'Activity log'],
   [/^\/replay/, 'ICU Replay'],
   [/^\/stays\//, 'Patient stay'],
   [/^\/predictions\//, 'Prediction report'],
@@ -81,10 +91,13 @@ function initials(name: string | undefined): string {
 export function Layout() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const isDoctor = user?.role === 'doctor';
+  const nav = isDoctor ? DOCTOR_NAV : ADMIN_NAV;
   const { data: openAlerts } = useQuery({
     queryKey: ['alerts', { status: 'open' }],
     queryFn: () => getData<unknown[]>('/alerts', { status: 'open' }),
     refetchInterval: 30_000,
+    enabled: isDoctor,
   });
   const alertCount = openAlerts?.length ?? 0;
   const mainRef = useRef<HTMLElement>(null);
@@ -134,20 +147,22 @@ export function Layout() {
           </span>
         </button>
 
-        <NavLink
-          to="/analyze/new"
-          className="flex h-11 items-center justify-center gap-2 rounded-control bg-cta px-4 text-sm font-semibold text-cta-ink transition hover:brightness-105 min-[900px]:mb-5 min-[900px]:w-full"
-        >
-          <Icon name="plus" size={18} strokeWidth={2} />
-          New analysis
-        </NavLink>
+        {isDoctor && (
+          <NavLink
+            to="/analyze/new"
+            className="flex h-11 items-center justify-center gap-2 rounded-control bg-cta px-4 text-sm font-semibold text-cta-ink transition hover:brightness-105 min-[900px]:mb-5 min-[900px]:w-full"
+          >
+            <Icon name="plus" size={18} strokeWidth={2} />
+            New analysis
+          </NavLink>
+        )}
 
         <div className="eyebrow hidden px-3 pb-2 text-sidebar-muted min-[900px]:block">
-          Workspace
+          {isDoctor ? 'Workspace' : 'Administration'}
         </div>
 
         <div className="flex flex-wrap gap-0.5 min-[900px]:flex-col">
-          {NAV.map((item) => (
+          {nav.map((item) => (
             <NavLink key={item.to} to={item.to} end={item.end ?? false} className={navClass}>
               <Icon name={item.icon} />
               <span className="min-[900px]:flex-1">{item.label}</span>
@@ -169,12 +184,14 @@ export function Layout() {
           className="hidden h-px bg-white/[0.12] min-[900px]:mx-1 min-[900px]:mb-3 min-[900px]:mt-2 min-[900px]:block"
         />
 
-        <div className="flex min-[900px]:flex-col">
-          <NavLink to="/replay" className={navClass}>
-            <Icon name="play" />
-            <span className="min-[900px]:flex-1">ICU Replay</span>
-          </NavLink>
-        </div>
+        {isDoctor && (
+          <div className="flex min-[900px]:flex-col">
+            <NavLink to="/replay" className={navClass}>
+              <Icon name="play" />
+              <span className="min-[900px]:flex-1">ICU Replay</span>
+            </NavLink>
+          </div>
+        )}
 
         <UserCard
           name={user?.name}

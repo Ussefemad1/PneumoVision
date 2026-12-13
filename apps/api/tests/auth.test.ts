@@ -68,7 +68,7 @@ beforeAll(async () => {
     email: 'clinician@pneumovision.local',
     passwordHash: await hashPassword(PASSWORD),
     name: 'Dr Demo',
-    role: 'clinician',
+    role: 'doctor',
   });
 }, 180_000);
 
@@ -85,7 +85,7 @@ describe('POST /auth/login', () => {
     const res = await login('clinician@pneumovision.local', PASSWORD);
 
     expect(res.status).toBe(200);
-    expect(res.body.data.role).toBe('clinician');
+    expect(res.body.data.role).toBe('doctor');
 
     const cookie = res.headers['set-cookie']?.[0] ?? '';
     expect(cookie).toContain('pv_access=');
@@ -134,7 +134,7 @@ describe('account lockout', () => {
       email,
       passwordHash: await hashPassword(PASSWORD),
       name: 'Lockout Test',
-      role: 'clinician',
+      role: 'doctor',
     });
     const lockoutApp = makeApp(100, { lockoutDurationMs: 2_000 });
     const attempt = (password: string) =>
@@ -168,7 +168,7 @@ describe('account lockout', () => {
       email,
       passwordHash: await hashPassword(PASSWORD),
       name: 'Reset Test',
-      role: 'clinician',
+      role: 'doctor',
     });
     const lockoutApp = makeApp(100);
     const attempt = (password: string) =>

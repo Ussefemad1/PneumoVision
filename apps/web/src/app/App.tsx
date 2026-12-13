@@ -1,17 +1,19 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useState } from 'react';
+import type { Role } from '@pneumovision/shared';
 import { Navigate, Outlet, Route, BrowserRouter, Routes, useSearchParams } from 'react-router-dom';
 
 import { AlertsPage } from '../pages/Alerts.jsx';
 import { AnalysesPage } from '../pages/Analyses.jsx';
 import { AnalyzePage } from '../pages/Analyze.jsx';
 import { DashboardPage } from '../pages/Dashboard.jsx';
-import { ModelsPage } from '../pages/Models.jsx';
+import { ActivityPage } from '../pages/Activity.jsx';
 import { PatientsPage } from '../pages/Patients.jsx';
 import { LoginPage } from '../pages/Login.jsx';
 import { PredictionReportPage } from '../pages/PredictionReport.jsx';
 import { ReplayPage } from '../pages/Replay.jsx';
 import { StayPage } from '../pages/Stay.jsx';
+import { UsersPage } from '../pages/Users.jsx';
 import { Skeleton } from '../components/ui.jsx';
 import { AuthProvider, useAuth } from './auth.jsx';
 import { Layout } from './Layout.jsx';
@@ -34,16 +36,24 @@ export function App() {
             <Route path="/login" element={<LoginPage />} />
             <Route element={<RequireAuth />}>
               <Route element={<Layout />}>
-                <Route index element={<DashboardPage />} />
+                <Route index element={<Home />} />
+                {/* Both roles: a doctor's own runs, or every run for an admin (read-only). */}
                 <Route path="/analyze" element={<AnalyzeIndex />} />
-                <Route path="/analyze/new" element={<AnalyzePage />} />
                 <Route path="/analyses" element={<Navigate to="/analyze" replace />} />
-                <Route path="/stays/:stayId" element={<StayPage />} />
-                <Route path="/predictions/:predictionId" element={<PredictionReportPage />} />
-                <Route path="/patients" element={<PatientsPage />} />
-                <Route path="/models" element={<ModelsPage />} />
-                <Route path="/alerts" element={<AlertsPage />} />
-                <Route path="/replay" element={<ReplayPage />} />
+                {/* Clinical work: doctors only. */}
+                <Route element={<RequireRole role="doctor" />}>
+                  <Route path="/analyze/new" element={<AnalyzePage />} />
+                  <Route path="/stays/:stayId" element={<StayPage />} />
+                  <Route path="/predictions/:predictionId" element={<PredictionReportPage />} />
+                  <Route path="/patients" element={<PatientsPage />} />
+                  <Route path="/alerts" element={<AlertsPage />} />
+                  <Route path="/replay" element={<ReplayPage />} />
+                </Route>
+                {/* Site administration: admins only. */}
+                <Route element={<RequireRole role="admin" />}>
+                  <Route path="/users" element={<UsersPage />} />
+                  <Route path="/activity" element={<ActivityPage />} />
+                </Route>
               </Route>
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
@@ -54,6 +64,18 @@ export function App() {
   );
 }
 
+/** The landing page: the ward for a doctor, the user list for an admin. */
+function Home() {
+  const { user } = useAuth();
+  return user?.role === 'admin' ? <Navigate to="/users" replace /> : <DashboardPage />;
+}
+
+/** Sends a signed-in user without this role back to their own landing page. */
+export function RequireRole({ role }: { role: Role }) {
+  const { user } = useAuth();
+  return user?.role === role ? <Outlet /> : <Navigate to="/" replace />;
+}
+
 /**
  * `/analyze` is the history list; the form lives at `/analyze/new`. Links of
  * the form `/analyze?stayId=…` predate the split and mean "open the form for
@@ -61,7 +83,8 @@ export function App() {
  */
 function AnalyzeIndex() {
   const [params] = useSearchParams();
-  return params.has('stayId') ? (
+  const { user } = useAuth();
+  return params.has('stayId') && user?.role === 'doctor' ? (
     <Navigate to={`/analyze/new?${params.toString()}`} replace />
   ) : (
     <AnalysesPage />

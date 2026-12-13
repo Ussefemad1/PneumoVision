@@ -28,8 +28,10 @@ const NEW_ANALYSIS_CLASS =
 export function AnalysesPage() {
   const [params, setParams] = useSearchParams();
   const page = Math.max(1, Number(params.get('page')) || 1);
-  // Admins see every user's runs, so the list says whose each one is.
-  const showRequester = useAuth().user?.role === 'admin';
+  // Admins see every doctor's runs, read-only: the list says whose each one
+  // is, and there is no form or report for them (an admin is not a doctor).
+  const isAdmin = useAuth().user?.role === 'admin';
+  const showRequester = isAdmin;
 
   const query = useQuery({
     queryKey: ['analyses', { page }],
@@ -63,7 +65,7 @@ export function AnalysesPage() {
     'Result',
     'Inputs sent',
     'Status',
-    '',
+    ...(isAdmin ? [] : ['']),
   ];
 
   return (
@@ -72,13 +74,17 @@ export function AnalysesPage() {
         <div>
           <h1 className="text-[28px] font-bold tracking-[-0.02em] text-ink">Analyses</h1>
           <p className="mt-1.5 text-ink-secondary">
-            Runs you have submitted, newest first. Reports stay available after you leave them.
+            {isAdmin
+              ? 'Every analysis run by the doctors, newest first. Read-only.'
+              : 'Runs you have submitted, newest first. Reports stay available after you leave them.'}
           </p>
         </div>
-        <Link to="/analyze/new" className={NEW_ANALYSIS_CLASS}>
-          <Icon name="plus" size={18} strokeWidth={2} />
-          New analysis
-        </Link>
+        {!isAdmin && (
+          <Link to="/analyze/new" className={NEW_ANALYSIS_CLASS}>
+            <Icon name="plus" size={18} strokeWidth={2} />
+            New analysis
+          </Link>
+        )}
       </header>
 
       {query.isLoading ? (
@@ -94,11 +100,17 @@ export function AnalysesPage() {
           <EmptyState
             icon="◷"
             title="No analyses yet"
-            description="Run one to see how the model reasons about a patient."
+            description={
+              isAdmin
+                ? 'Analyses appear here once a doctor runs one.'
+                : 'Run one to see how the model reasons about a patient.'
+            }
             action={
-              <Link to="/analyze/new" className={NEW_ANALYSIS_CLASS}>
-                New analysis
-              </Link>
+              isAdmin ? undefined : (
+                <Link to="/analyze/new" className={NEW_ANALYSIS_CLASS}>
+                  New analysis
+                </Link>
+              )
             }
           />
         </Card>
@@ -119,6 +131,7 @@ export function AnalysesPage() {
                     key={analysis.predictionId}
                     analysis={analysis}
                     showRequester={showRequester}
+                    readOnly={isAdmin}
                   />
                 ))}
               </tbody>
@@ -157,9 +170,11 @@ export function AnalysesPage() {
 function AnalysisRow({
   analysis,
   showRequester,
+  readOnly,
 }: {
   analysis: AnalysisSummary;
   showRequester: boolean;
+  readOnly: boolean;
 }) {
   const used = new Set<string>(analysis.inputsUsed.map((m) => m.toUpperCase()));
 
@@ -220,16 +235,18 @@ function AnalysisRow({
           {analysis.status}
         </span>
       </td>
-      <td className="px-3.5 py-3 pr-5 text-right">
-        {analysis.status === 'done' && (
-          <Link
-            to={`/predictions/${analysis.predictionId}`}
-            className="whitespace-nowrap text-xs font-semibold text-accent-ink hover:underline"
-          >
-            Report →
-          </Link>
-        )}
-      </td>
+      {!readOnly && (
+        <td className="px-3.5 py-3 pr-5 text-right">
+          {analysis.status === 'done' && (
+            <Link
+              to={`/predictions/${analysis.predictionId}`}
+              className="whitespace-nowrap text-xs font-semibold text-accent-ink hover:underline"
+            >
+              Report →
+            </Link>
+          )}
+        </td>
+      )}
     </tr>
   );
 }

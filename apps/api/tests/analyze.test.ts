@@ -221,7 +221,7 @@ beforeEach(async () => {
     email: 'clinician@pneumovision.local',
     passwordHash: await hashPassword(PASSWORD),
     name: 'Dr Demo',
-    role: 'clinician',
+    role: 'doctor',
   });
   cookie = await signIn(app);
 });
@@ -535,7 +535,7 @@ describe('GET /analyses', () => {
       email: 'other@pneumovision.local',
       passwordHash: await hashPassword(PASSWORD),
       name: 'Dr Other',
-      role: 'clinician',
+      role: 'doctor',
     });
     const login = await request(app)
       .post('/api/v1/auth/login')

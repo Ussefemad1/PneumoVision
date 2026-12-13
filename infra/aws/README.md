@@ -147,10 +147,10 @@ Start-Process $Site
 Run as the admin, on the server. The password is generated and printed once:
 
 ```powershell
-ssh -i $Key ubuntu@$Ip "~/PneumoVision/infra/aws/compose.sh exec -T api node apps/api/dist/cli/users.js create --email dr.a@example.org --name 'Dr A' --role clinician"
+ssh -i $Key ubuntu@$Ip "~/PneumoVision/infra/aws/compose.sh exec -T api node apps/api/dist/cli/users.js create --email dr.a@example.org --name 'Dr A' --role doctor"
 ```
 
-- **Roles.** `clinician`, `radiologist`, `researcher` or `admin`.
+- **Roles.** `doctor` (clinical work) or `admin` (users, all analyses read-only, activity log; no patient data). Admins can also add users from the Users page.
 - **Reset a password.**
   `… users.js reset-password --email dr.a@example.org`.
 - **Disable an account.**

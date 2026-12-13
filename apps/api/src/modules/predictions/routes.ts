@@ -9,6 +9,7 @@ import { requireRole } from '../../middleware/auth.js';
 import { ApiError } from '../../middleware/errorHandler.js';
 import { ALERT_DISPLAY_THRESHOLD } from '../../services/alertEngine.js';
 import type { PredictionService } from '../../services/predictionService.js';
+import { recordActivity } from '../activity/record.js';
 
 export function predictionRoutes(service: PredictionService): Router {
   const router = Router();
@@ -24,7 +25,7 @@ export function predictionRoutes(service: PredictionService): Router {
    */
   router.post(
     '/stays/:stayId/predictions',
-    requireRole('clinician', 'radiologist', 'admin'),
+    clinical,
     asyncHandler(async (req, res) => {
       const stayId = objectIdParam(req, 'stayId');
       const body = createPredictionRequest.parse(req.body ?? {});
@@ -45,6 +46,7 @@ export function predictionRoutes(service: PredictionService): Router {
         requestId: req.requestId,
       });
 
+      await recordActivity(req.user, 'prediction.run', `Ran a ${body.task} prediction on a stay`);
       res.status(prediction.status === 'done' ? 201 : 202);
       ok(res, serializePrediction(prediction.toObject() as Record<string, unknown>));
     }),

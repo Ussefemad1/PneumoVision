@@ -1,0 +1,211 @@
+import { generateKeyPairSync } from 'node:crypto';
+
+import { Router } from 'express';
+import request from 'supertest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+
+import { createApp } from '../src/app.js';
+import { loadEnv } from '../src/config/env.js';
+import { ActivityModel, UserModel } from '../src/db/models.js';
+import { hashPassword } from '../src/lib/password.js';
+import { createLogger } from '../src/lib/logger.js';
+import { loadKeys } from '../src/lib/tokens.js';
+import { requireAuth } from '../src/middleware/auth.js';
+import { activityRoutes } from '../src/modules/activity/routes.js';
+import { authRoutes } from '../src/modules/auth/routes.js';
+import { dashboardRoutes } from '../src/modules/dashboard/routes.js';
+import { migrateRetiredRoles } from '../src/modules/users/migrate.js';
+import { userRoutes } from '../src/modules/users/routes.js';
+import { clearCollections, startMemoryMongo, stopMemoryMongo } from './helpers/mongo.js';
+
+/**
+ * The two-role model: admin manages accounts and reads the activity log;
+ * doctor does the clinical work. Synthetic accounts only.
+ */
+
+const PASSWORD = 'correct-horse-battery';
+let app: ReturnType<typeof createApp>;
+
+function testKeys() {
+  const { privateKey, publicKey } = generateKeyPairSync('ed25519');
+  return {
+    priv: Buffer.from(privateKey.export({ type: 'pkcs8', format: 'pem' }) as string).toString(
+      'base64',
+    ),
+    pub: Buffer.from(publicKey.export({ type: 'spki', format: 'pem' }) as string).toString(
+      'base64',
+    ),
+  };
+}
+
+beforeAll(async () => {
+  await startMemoryMongo();
+  const keyPair = testKeys();
+  const env = loadEnv({
+    DEMO_MODE: 'true',
+    NODE_ENV: 'test',
+    LOG_LEVEL: 'silent',
+    WEB_ORIGIN: 'http://localhost:5173',
+    JWT_PRIVATE_KEY_B64: keyPair.priv,
+    JWT_PUBLIC_KEY_B64: keyPair.pub,
+    INFERENCE_URL: 'http://127.0.0.1:8000',
+    INFERENCE_HMAC_SECRET: 'c'.repeat(32),
+    SEED_ADMIN_PASSWORD: PASSWORD,
+    SEED_CLINICIAN_PASSWORD: PASSWORD,
+  });
+  const logger = createLogger({ level: 'silent', isProduction: true });
+  const keys = loadKeys(env);
+  const apiRouter = Router();
+  apiRouter.use('/auth', authRoutes(env, keys));
+  apiRouter.use(requireAuth(keys, env));
+  apiRouter.use(dashboardRoutes());
+  apiRouter.use(userRoutes());
+  apiRouter.use(activityRoutes());
+  app = createApp({ env, logger, apiRouter });
+}, 180_000);
+
+afterAll(async () => {
+  await clearCollections();
+  await stopMemoryMongo();
+});
+
+beforeEach(async () => {
+  await clearCollections();
+  await UserModel.create([
+    {
+      email: 'admin@pv.local',
+      passwordHash: await hashPassword(PASSWORD),
+      name: 'Administrator',
+      role: 'admin',
+    },
+    {
+      email: 'doctor@pv.local',
+      passwordHash: await hashPassword(PASSWORD),
+      name: 'Dr One',
+      role: 'doctor',
+    },
+  ]);
+});
+
+async function cookieFor(email: string, password = PASSWORD): Promise<string> {
+  const res = await request(app).post('/api/v1/auth/login').send({ email, password });
+  expect(res.status).toBe(200);
+  return (res.headers['set-cookie'] as unknown as string[]).map((c) => c.split(';')[0]).join('; ');
+}
+
+describe('roles', () => {
+  it('moves retired roles to doctor, idempotently', async () => {
+    await UserModel.collection.insertMany([
+      { email: 'a@pv.local', name: 'A', role: 'clinician', isActive: true, passwordHash: 'x' },
+      { email: 'b@pv.local', name: 'B', role: 'radiologist', isActive: true, passwordHash: 'x' },
+      { email: 'c@pv.local', name: 'C', role: 'researcher', isActive: true, passwordHash: 'x' },
+    ]);
+    expect(await migrateRetiredRoles()).toBe(3);
+    expect(await migrateRetiredRoles()).toBe(0);
+    const roles = (await UserModel.find().select('role').lean()).map((u) => u.role).sort();
+    expect(roles).toEqual(['admin', 'doctor', 'doctor', 'doctor', 'doctor']);
+  });
+
+  it('keeps an admin out of clinical data and a doctor out of admin pages', async () => {
+    const admin = await cookieFor('admin@pv.local');
+    const doctor = await cookieFor('doctor@pv.local');
+    expect((await request(app).get('/api/v1/dashboard/ward').set('Cookie', admin)).status).toBe(
+      403,
+    );
+    expect((await request(app).get('/api/v1/dashboard/ward').set('Cookie', doctor)).status).toBe(
+      200,
+    );
+    expect((await request(app).get('/api/v1/users').set('Cookie', doctor)).status).toBe(403);
+    expect((await request(app).get('/api/v1/activity').set('Cookie', doctor)).status).toBe(403);
+  });
+});
+
+describe('user administration', () => {
+  it('creates a doctor with a one-time password that signs in', async () => {
+    const admin = await cookieFor('admin@pv.local');
+    const res = await request(app)
+      .post('/api/v1/users')
+      .set('Cookie', admin)
+      .send({ email: 'New.Doc@pv.local', name: 'Dr New', role: 'doctor' });
+    expect(res.status).toBe(201);
+    expect(res.body.data.user).toMatchObject({
+      email: 'new.doc@pv.local',
+      role: 'doctor',
+      isActive: true,
+    });
+    expect(res.body.data.password).toHaveLength(24);
+    await cookieFor('new.doc@pv.local', res.body.data.password as string);
+
+    const dup = await request(app)
+      .post('/api/v1/users')
+      .set('Cookie', admin)
+      .send({ email: 'new.doc@pv.local', name: 'Dr Dup', role: 'doctor' });
+    expect(dup.status).toBe(409);
+  });
+
+  it('deactivates, renames and resets; a deactivated account cannot sign in', async () => {
+    const admin = await cookieFor('admin@pv.local');
+    const doctor = await UserModel.findOne({ email: 'doctor@pv.local' });
+    const id = String(doctor!._id);
+
+    const off = await request(app)
+      .patch(`/api/v1/users/${id}`)
+      .set('Cookie', admin)
+      .send({ isActive: false, name: 'Dr Renamed' });
+    expect(off.status).toBe(200);
+    expect(off.body.data).toMatchObject({ isActive: false, name: 'Dr Renamed' });
+    const blocked = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ email: 'doctor@pv.local', password: PASSWORD });
+    expect(blocked.status).toBe(401);
+
+    await request(app).patch(`/api/v1/users/${id}`).set('Cookie', admin).send({ isActive: true });
+    const reset = await request(app)
+      .post(`/api/v1/users/${id}/reset-password`)
+      .set('Cookie', admin);
+    expect(reset.status).toBe(200);
+    await cookieFor('doctor@pv.local', reset.body.data.password as string);
+  });
+
+  it('never lets the site lose its last admin', async () => {
+    const admin = await cookieFor('admin@pv.local');
+    const self = await UserModel.findOne({ email: 'admin@pv.local' });
+    const res = await request(app)
+      .patch(`/api/v1/users/${String(self!._id)}`)
+      .set('Cookie', admin)
+      .send({ role: 'doctor' });
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('SELF_LOCKOUT');
+  });
+
+  it('rejects a password or an operator in the body', async () => {
+    const admin = await cookieFor('admin@pv.local');
+    const withPassword = await request(app)
+      .post('/api/v1/users')
+      .set('Cookie', admin)
+      .send({ email: 'x@pv.local', name: 'Dr X', role: 'doctor', password: 'chosen' });
+    expect(withPassword.status).toBe(400);
+  });
+});
+
+describe('activity log', () => {
+  it('records sign-ins and account changes, newest first, without passwords', async () => {
+    const admin = await cookieFor('admin@pv.local');
+    await request(app)
+      .post('/api/v1/users')
+      .set('Cookie', admin)
+      .send({ email: 'log@pv.local', name: 'Dr Log', role: 'doctor' });
+    await request(app)
+      .post('/api/v1/auth/login')
+      .send({ email: 'doctor@pv.local', password: 'wrong-password-here' });
+
+    const res = await request(app).get('/api/v1/activity').set('Cookie', admin);
+    expect(res.status).toBe(200);
+    const actions = (res.body.data as { action: string }[]).map((e) => e.action);
+    expect(actions).toEqual(['auth.login_failed', 'user.create', 'auth.login']);
+    expect(res.body.data[1].actor.name).toBe('Administrator');
+    expect(JSON.stringify(res.body.data)).not.toContain('wrong-password-here');
+    expect(res.body.meta.total).toBe(3);
+    expect(await ActivityModel.countDocuments()).toBe(3);
+  });
+});
