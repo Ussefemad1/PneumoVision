@@ -43,6 +43,7 @@ import { readMultipart, type MultipartFile, type MultipartSpec } from '../../lib
 import { requireRole } from '../../middleware/auth.js';
 import { ApiError } from '../../middleware/errorHandler.js';
 import type { PredictionService } from '../../services/predictionService.js';
+import { recordActivity } from '../activity/record.js';
 
 /**
  * `POST /analyze` — score whatever evidence a clinician has to hand.
@@ -313,7 +314,10 @@ export function analyzeRoutes(
   { rateLimitPerMinute = 10 }: AnalyzeOptions = {},
 ): Router {
   const router = Router();
-  const clinical = requireRole('clinician', 'radiologist', 'admin');
+  // Running an analysis is clinical work: doctors only. The history list is
+  // also readable by an admin (everyone's runs, read-only).
+  const clinical = requireRole('doctor');
+  const historyReaders = requireRole('doctor', 'admin');
 
   // Per user, not per IP: clinicians behind one hospital NAT share an IP.
   const limiter = rateLimit({
@@ -442,6 +446,13 @@ export function analyzeRoutes(
         excluded: excluded.map((e) => ({ source: 'upload', type: e.type, reason: e.reason })),
       });
 
+      const patient = await PatientModel.findById(stay.patientId).select('pseudoId').lean();
+      await recordActivity(
+        req.user,
+        'analysis.run',
+        `Ran a ${task} analysis for ${patient?.pseudoId ?? 'a new patient'}`,
+      );
+
       const body: AnalyzeResponse = {
         predictionId: String(prediction._id),
         stayId: String(stay._id),
@@ -464,7 +475,7 @@ export function analyzeRoutes(
    */
   router.get(
     '/analyses',
-    clinical,
+    historyReaders,
     asyncHandler(async (req, res) => {
       const { page, limit } = paginationQuery.parse(req.query);
       const scope =

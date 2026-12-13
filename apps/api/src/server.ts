@@ -9,6 +9,9 @@ import { connectMongo, disconnectMongo, mongoReady, syncIndexes } from './db/con
 import './db/models.js';
 import { backfillPredictions } from './demo/backfill.js';
 import { seedDemoData } from './demo/seed.js';
+import { activityRoutes } from './modules/activity/routes.js';
+import { migrateRetiredRoles } from './modules/users/migrate.js';
+import { userRoutes } from './modules/users/routes.js';
 import { InferenceClient } from './lib/inferenceClient.js';
 import { createLogger } from './lib/logger.js';
 import { loadKeys } from './lib/tokens.js';
@@ -58,6 +61,7 @@ async function main(): Promise<void> {
 
   await connectMongo(mongoUri, logger);
   await syncIndexes(logger);
+  await migrateRetiredRoles(logger);
   const { VitalsModel } = await import('./db/models.js');
   await VitalsModel.createCollection().catch(() => undefined);
 
@@ -97,6 +101,8 @@ async function main(): Promise<void> {
   apiRouter.use(alertRoutes(bus));
   apiRouter.use(dashboardRoutes());
   apiRouter.use(simulationRoutes(simulation));
+  apiRouter.use(userRoutes());
+  apiRouter.use(activityRoutes());
 
   const server = http.listen(env.API_PORT, () => {
     logger.info({ port: env.API_PORT, env: env.NODE_ENV, demo: env.DEMO_MODE }, 'api listening');

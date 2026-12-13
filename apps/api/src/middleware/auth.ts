@@ -24,38 +24,38 @@ declare global {
 export function requireAuth(keys: TokenKeys, env: Env): RequestHandler {
   return (req, _res, next) => {
     void (async () => {
-    const cookies = req.cookies as Record<string, string | undefined> | undefined;
-    const token = cookies?.[ACCESS_COOKIE];
-    if (!token) {
-      next(ApiError.unauthorized('Not signed in'));
-      return;
-    }
-
-    let claims;
-    try {
-      claims = await verifyAccessToken(token, keys, env);
-    } catch {
-      next(ApiError.unauthorized('Session expired or invalid'));
-      return;
-    }
-
-    try {
-      const user = await UserModel.findById(claims.sub).select('email name role isActive').lean();
-      if (!user || !user.isActive) {
-        next(ApiError.unauthorized('Account is inactive or no longer exists'));
+      const cookies = req.cookies as Record<string, string | undefined> | undefined;
+      const token = cookies?.[ACCESS_COOKIE];
+      if (!token) {
+        next(ApiError.unauthorized('Not signed in'));
         return;
       }
 
-      req.user = {
-        id: String(user._id),
-        email: user.email,
-        name: user.name,
-        role: user.role,
-      };
-      next();
-    } catch (error) {
-      next(error);
-    }
+      let claims;
+      try {
+        claims = await verifyAccessToken(token, keys, env);
+      } catch {
+        next(ApiError.unauthorized('Session expired or invalid'));
+        return;
+      }
+
+      try {
+        const user = await UserModel.findById(claims.sub).select('email name role isActive').lean();
+        if (!user || !user.isActive) {
+          next(ApiError.unauthorized('Account is inactive or no longer exists'));
+          return;
+        }
+
+        req.user = {
+          id: String(user._id),
+          email: user.email,
+          name: user.name,
+          role: user.role,
+        };
+        next();
+      } catch (error) {
+        next(error);
+      }
     })().catch(next);
   };
 }

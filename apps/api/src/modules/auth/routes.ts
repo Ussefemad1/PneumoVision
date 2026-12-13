@@ -14,6 +14,7 @@ import {
 } from '../../lib/tokens.js';
 import { requireAuth } from '../../middleware/auth.js';
 import { ApiError } from '../../middleware/errorHandler.js';
+import { recordActivity } from '../activity/record.js';
 
 const DEFAULT_MAX_FAILED_ATTEMPTS = 5;
 const DEFAULT_LOCKOUT_DURATION_MS = 15 * 60_000;
@@ -108,6 +109,13 @@ export function authRoutes(
           }
         }
 
+        if (user) {
+          await recordActivity(
+            null,
+            'auth.login_failed',
+            `Failed sign-in for ${user.email}${isLocked ? ' (account locked)' : ''}`,
+          );
+        }
         // Keep the response generic; do not disclose whether an account exists
         // or is currently locked.
         throw ApiError.unauthorized('Incorrect email or password');
@@ -124,6 +132,11 @@ export function authRoutes(
         env,
       );
 
+      await recordActivity(
+        { id: String(user._id), email: user.email, name: user.name, role: user.role },
+        'auth.login',
+        `${user.name} signed in`,
+      );
       res.cookie(ACCESS_COOKIE, token, accessCookieOptions(env, 15 * 60 * 1000));
       ok(res, {
         id: String(user._id),

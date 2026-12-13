@@ -11,3 +11,4 @@ export { ImageModel, type ImageDoc } from '../modules/imaging/model.js';
 export { NoteModel, type NoteDoc } from '../modules/notes/model.js';
 export { PredictionModel, type PredictionDoc } from '../modules/predictions/model.js';
 export { AlertModel, type AlertDoc } from '../modules/alerts/model.js';
+export { ActivityModel, type ActivityDoc } from '../modules/activity/model.js';

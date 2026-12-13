@@ -36,7 +36,7 @@ describe('UserModel', () => {
       email: 'Clinician@Example.COM',
       passwordHash: '$argon2id$v=19$fake',
       name: 'Dr Demo',
-      role: 'clinician',
+      role: 'doctor',
     });
 
     const found = await UserModel.findOne({ email: 'clinician@example.com' });

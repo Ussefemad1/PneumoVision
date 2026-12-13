@@ -15,7 +15,7 @@ import { UserModel } from '../modules/users/model.js';
  * here (infra/aws/README.md, "Add a user"):
  *
  *   docker compose exec api node apps/api/dist/cli/users.js create \
- *     --email dr.a@example.org --name "Dr A" --role clinician
+ *     --email dr.a@example.org --name "Dr A" --role doctor
  *   docker compose exec api node apps/api/dist/cli/users.js reset-password --email dr.a@example.org
  *   docker compose exec api node apps/api/dist/cli/users.js deactivate --email dr.a@example.org
  *

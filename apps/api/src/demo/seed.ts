@@ -344,7 +344,7 @@ export async function seedDemoData(env: Env, logger: Logger): Promise<SeedResult
         email: env.SEED_CLINICIAN_EMAIL,
         passwordHash: await hashPassword(env.SEED_CLINICIAN_PASSWORD),
         name: 'Dr Demo Clinician',
-        role: 'clinician',
+        role: 'doctor',
       })
     : admin;
 

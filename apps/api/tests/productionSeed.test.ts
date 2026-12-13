@@ -91,15 +91,15 @@ describe('production seed and user CLI', () => {
     const password = await createUser({
       email: 'Dr.A@Example.org',
       name: 'Dr A',
-      role: 'clinician',
+      role: 'doctor',
     });
     expect(password).toMatch(/^[A-Za-z0-9_-]{24}$/);
     const user = await UserModel.findOne({ email: 'dr.a@example.org' }).select('+passwordHash');
-    expect(user?.role).toBe('clinician');
+    expect(user?.role).toBe('doctor');
     expect(await verifyPassword(user!.passwordHash, password)).toBe(true);
 
     await expect(
-      createUser({ email: 'dr.a@example.org', name: 'Dup', role: 'clinician' }),
+      createUser({ email: 'dr.a@example.org', name: 'Dup', role: 'doctor' }),
     ).rejects.toThrow(/already exists/);
     await expect(createUser({ email: 'b@example.org', name: 'B', role: 'root' })).rejects.toThrow(
       /role must be one of/,

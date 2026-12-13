@@ -8,7 +8,7 @@ import type { SimulationService } from './service.js';
 /** ICU Replay control (P1). */
 export function simulationRoutes(simulation: SimulationService): Router {
   const router = Router();
-  const allowed = requireRole('clinician', 'researcher', 'admin');
+  const allowed = requireRole('doctor');
 
   router.post(
     '/simulation/stays/:stayId/start',

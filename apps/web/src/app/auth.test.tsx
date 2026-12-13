@@ -20,7 +20,7 @@ vi.mock('../lib/api.js', async (importOriginal) => ({
 
 vi.mock('../lib/socket.js', () => ({ disconnectSocket: vi.fn() }));
 
-const USER = { id: 'u1', email: 'c@pv.local', name: 'Dr Demo', role: 'clinician' };
+const USER = { id: 'u1', email: 'c@pv.local', name: 'Dr Demo', role: 'doctor' };
 
 const unauthorized = () =>
   new AxiosError('401', 'ERR_BAD_REQUEST', undefined, undefined, {
@@ -61,7 +61,8 @@ describe('sign out', () => {
     });
     let signedIn = true;
     getData.mockImplementation((url: string) => {
-      if (url === '/auth/me') return signedIn ? Promise.resolve(USER) : Promise.reject(unauthorized());
+      if (url === '/auth/me')
+        return signedIn ? Promise.resolve(USER) : Promise.reject(unauthorized());
       return signedIn ? Promise.resolve([]) : Promise.reject(unauthorized());
     });
     postData.mockImplementation((url: string) => {
