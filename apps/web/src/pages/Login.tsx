@@ -132,7 +132,7 @@ export function LoginPage() {
 
           {/* TODO(phase-3): TOTP step at /login/mfa, mandatory for admin. */}
 
-          <p className="flex items-center justify-center gap-2 text-[11px] text-ink-muted">
+          <p className="flex items-center justify-center gap-2 text-xs text-ink-muted">
             <Icon name="shield" size={14} className="flex-none" />
             Research prototype · not a medical device
           </p>
