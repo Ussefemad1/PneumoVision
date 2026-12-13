@@ -9,7 +9,7 @@ describe('pageTitle', () => {
     expect(pageTitle('/')).toBe('Ward overview · PneumoVision');
     expect(pageTitle('/analyze/new')).toBe('New analysis · PneumoVision');
     expect(pageTitle('/analyze')).toBe('Analyses · PneumoVision');
-    expect(pageTitle('/predictions/abc')).toBe('Prediction report · PneumoVision');
+    expect(pageTitle('/predictions/abc')).toBe('Analysis result · PneumoVision');
     expect(pageTitle('/nowhere')).toBe('PneumoVision');
   });
 });

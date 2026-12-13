@@ -14,7 +14,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 
 import { apiErrorMessage, getData, postData } from '../lib/api.js';
 import { cn } from '../lib/cn.js';
-import { percent, shortDateTime } from '../lib/format.js';
+import { shortDateTime } from '../lib/format.js';
 import { getSocket } from '../lib/socket.js';
 import {
   ConfidenceHeatmapOverlay,
@@ -23,7 +23,7 @@ import {
   RiskTrajectoryChart,
 } from '../components/charts.jsx';
 import { NoteReader } from '../components/NoteReader.jsx';
-import { ModalityBadges, RiskGauge } from '../components/risk.jsx';
+import { ModalityBadges, RiskBadge, RiskGauge } from '../components/risk.jsx';
 import {
   Button,
   Card,
@@ -613,7 +613,11 @@ function PredictionsTab({ stayId }: { stayId: string }) {
   if (!data || data.length === 0) {
     return (
       <Card>
-        <EmptyState icon="◷" title="No predictions yet" />
+        <EmptyState
+          icon="◷"
+          title="No analyses yet"
+          description="Use New analysis for this patient to run the first one."
+        />
       </Card>
     );
   }
@@ -624,11 +628,10 @@ function PredictionsTab({ stayId }: { stayId: string }) {
         <table className="w-full min-w-[720px] text-sm">
           <thead>
             <tr className="table-head">
-              <th>Cut-off</th>
+              <th>Date</th>
               <th>Task</th>
               <th>Risk</th>
               <th>Status</th>
-              <th>Latency</th>
               <th />
             </tr>
           </thead>
@@ -642,8 +645,8 @@ function PredictionsTab({ stayId }: { stayId: string }) {
                   {shortDateTime(prediction.cutoffTime)}
                 </td>
                 <td className="px-4 py-2 capitalize text-ink-secondary">{prediction.task}</td>
-                <td className="tnum px-4 py-2 font-medium text-ink">
-                  {percent(prediction.result?.probability)}
+                <td className="px-4 py-2">
+                  <RiskBadge probability={prediction.result?.probability ?? null} />
                 </td>
                 <td className="px-4 py-2">
                   <span
@@ -658,16 +661,13 @@ function PredictionsTab({ stayId }: { stayId: string }) {
                     {prediction.status}
                   </span>
                 </td>
-                <td className="tnum px-4 py-2 text-xs text-ink-muted">
-                  {prediction.latencyMs === null ? 'N/A' : `${prediction.latencyMs} ms`}
-                </td>
                 <td className="px-4 py-2 text-right">
                   {prediction.status === 'done' && (
                     <Link
                       to={`/predictions/${prediction.id}`}
                       className="text-xs font-medium text-accent-ink hover:underline"
                     >
-                      Report →
+                      Result →
                     </Link>
                   )}
                 </td>

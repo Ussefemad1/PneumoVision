@@ -12,7 +12,7 @@ import { Button, Card, EmptyState, ErrorState, SkeletonRows } from '../component
 
 const PAGE_SIZE = 25;
 
-const MODALITY_LABELS = { EHR: 'EHR', CXR: 'CXR', RR: 'Notes (RR)', DN: 'Discharge (DN)' } as const;
+const MODALITY_LABELS = { EHR: 'Vitals', CXR: 'X-ray', RR: 'Notes', DN: 'Discharge' } as const;
 
 /** A Link styled as the primary button — Button renders a <button>. */
 const NEW_ANALYSIS_CLASS =
@@ -252,7 +252,7 @@ function AnalysisRow({
               to={`/predictions/${analysis.predictionId}`}
               className="whitespace-nowrap text-xs font-semibold text-accent-ink hover:underline"
             >
-              Report →
+              Result →
             </Link>
           )}
         </td>

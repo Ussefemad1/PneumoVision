@@ -1,6 +1,6 @@
 import type { Prediction } from '@pneumovision/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -112,63 +112,37 @@ function renderReport(data: Prediction = prediction) {
   );
 }
 
-describe('PredictionReportPage in fusion mode', () => {
-  it('names the trained MedPatch run and calls the probability uncalibrated', async () => {
+describe('PredictionReportPage, as a doctor reads it', () => {
+  it('shows the risk without any model internals', async () => {
     renderReport();
-    expect(await screen.findByText(/MedPatch fusion \(Round 3, run r3-fusion-002\)/)).toBeVisible();
-    expect(screen.getAllByText('Uncalibrated probability').length).toBeGreaterThan(0);
-    expect(screen.queryByText('Calibrated')).toBeNull();
+    expect(await screen.findByText('Analysis result')).toBeInTheDocument();
+    expect(screen.getByText('41.2%')).toBeInTheDocument();
+    for (const technical of [
+      /r3-fusion/,
+      /MedPatch/,
+      /AUROC/,
+      /Latency/,
+      /Model details/,
+      /[Uu]ncalibrated/,
+      /Standalone reader/,
+      /sha256/,
+      /dmis-lab/,
+    ]) {
+      expect(screen.queryByText(technical)).toBeNull();
+    }
   });
 
-  it('keeps every head and the run in a collapsible "Model details"', async () => {
+  it('shows what each input suggests on its own', async () => {
     renderReport();
-    const summary = await screen.findByText('Model details');
-    fireEvent.click(summary);
-    expect(screen.getByText(/Late fusion \(chosen on validation\)/)).toBeInTheDocument();
-    expect(screen.getByText(/r3-fusion-002 · sha256 294ad302c8ee/)).toBeInTheDocument();
-    expect(screen.getByText('dmis-lab/biobert-v1.1')).toBeInTheDocument();
-    expect(screen.getByText('Mean of high and late')).toBeInTheDocument();
-  });
-
-  it('does not show simulated token-confidence shares as model output', async () => {
-    renderReport();
-    await screen.findByText('Model details');
-    expect(screen.queryByText('Above threshold')).toBeNull();
-    expect(screen.getByText(/this model does not report it yet/)).toBeInTheDocument();
-  });
-
-  it('shows the standalone Round 1 readers under "By source", labelled uncalibrated', async () => {
-    renderReport();
-    await screen.findByText('Model details');
-    expect(screen.getAllByText(/Standalone reader \(Round 1\)/).length).toBe(3);
-    expect(screen.getAllByText('· uncalibrated').length).toBe(3);
-    expect(screen.getByText('31.7%')).toBeInTheDocument(); // EHR standalone, not the 100% vote
-  });
-
-  it('moves the fusion votes, joint and missingness heads into Model details', async () => {
-    renderReport();
-    fireEvent.click(await screen.findByText('Model details'));
-    expect(
-      screen.getByText('Inside the MedPatch fusion (late-fusion votes, not probabilities)'),
-    ).toBeInTheDocument();
-    expect(screen.getByText('EHR vote')).toBeInTheDocument();
-    expect(screen.getByText('14.20')).toBeInTheDocument();
-    expect(screen.getByText('Missingness head')).toBeInTheDocument();
-    expect(screen.getByText(/sees only which\s+inputs are present/)).toBeInTheDocument();
-    expect(screen.queryByText('High confidence')).toBeNull();
-    expect(screen.queryByText('Missingness branch')).toBeNull();
-  });
-
-  it('says so when the standalone readers are not installed', async () => {
-    renderReport(withFusionModel({ standalone: 'not-installed' }));
-    await screen.findByText('Model details');
-    expect(screen.getAllByText('Standalone readers not installed').length).toBe(3);
+    await screen.findByText('Analysis result');
+    expect(screen.getByText('31.7%')).toBeInTheDocument(); // EHR on its own, not the 100% vote
+    expect(screen.getByText('What the result relied on')).toBeInTheDocument();
   });
 
   it("never shows an older result's fusion votes as per-source scores", async () => {
     renderReport(withFusionModel({ standalone: null, internals: null }));
-    await screen.findByText('Model details');
-    expect(screen.getAllByText(/Older result: no standalone score/).length).toBe(3);
+    await screen.findByText('Analysis result');
     expect(screen.queryByText('31.7%')).toBeNull();
+    expect(screen.getAllByText('Used in the result').length).toBeGreaterThan(0);
   });
 });

@@ -46,7 +46,7 @@ const PAGE_TITLES: [RegExp, string][] = [
   [/^\/activity/, 'Activity log'],
   [/^\/replay/, 'ICU Replay'],
   [/^\/stays\//, 'Patient stay'],
-  [/^\/predictions\//, 'Prediction report'],
+  [/^\/predictions\//, 'Analysis result'],
 ];
 
 export function pageTitle(pathname: string): string {

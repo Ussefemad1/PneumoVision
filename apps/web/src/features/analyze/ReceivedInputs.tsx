@@ -1,5 +1,5 @@
 import type { Image, Prediction } from '@pneumovision/shared';
-import { EHR_VARIABLES, EHR_WINDOW_HOURS } from '@pneumovision/shared';
+import { EHR_WINDOW_HOURS } from '@pneumovision/shared';
 import { useQuery } from '@tanstack/react-query';
 
 import { getData } from '../../lib/api.js';
@@ -31,23 +31,17 @@ export function ReceivedInputs({ prediction }: { prediction: Prediction }) {
 
   return (
     <Card
-      title="Inputs the model received"
+      title="Inputs used"
       actions={
         received?.mode === 'mock' ? (
           <span className="chip-moderate inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold">
             <span aria-hidden="true">◆</span> Mock model
           </span>
-        ) : received?.mode === 'readers' ? (
-          <span className="chip-accent inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold">
-            <span aria-hidden="true">✓</span> Trained models
-          </span>
         ) : null
       }
     >
       {!received ? (
-        <p className="text-sm text-ink-secondary">
-          Not recorded for this prediction (made before input receipts were stored).
-        </p>
+        <p className="text-sm text-ink-secondary">Not recorded for this analysis.</p>
       ) : (
         <div className="grid gap-4 md:grid-cols-3">
           <section aria-label="Chest X-ray received">
@@ -60,19 +54,9 @@ export function ReceivedInputs({ prediction }: { prediction: Prediction }) {
                   <img
                     src={image.url}
                     alt="Chest X-ray the model received"
-                    className="h-20 w-20 rounded border border-hairline bg-black object-contain"
+                    className="h-28 w-28 rounded border border-hairline bg-black object-contain"
                   />
                 )}
-                <dl className="text-xs">
-                  <dt className="text-ink-muted">sha256</dt>
-                  <dd>
-                    <code title={received.cxr.sha256}>{received.cxr.sha256.slice(0, 12)}…</code>
-                  </dd>
-                  <dt className="mt-1 text-ink-muted">Dimensions</dt>
-                  <dd>
-                    {received.cxr.width}×{received.cxr.height}px
-                  </dd>
-                </dl>
               </div>
             ) : (
               <p className="mt-2 text-xs text-ink-muted">None received</p>
@@ -80,11 +64,10 @@ export function ReceivedInputs({ prediction }: { prediction: Prediction }) {
           </section>
 
           <section aria-label="EHR received">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-muted">EHR</h3>
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Vitals</h3>
             {received.ehr ? (
               <p className="mt-2 text-xs text-ink">
-                {received.ehr.hours} of {EHR_WINDOW_HOURS} hours charted ·{' '}
-                {received.ehr.variablesPresent.length} of {EHR_VARIABLES.length} variables
+                {received.ehr.hours} of {EHR_WINDOW_HOURS} hours charted
                 <span className="mt-1 block text-ink-muted">
                   {received.ehr.variablesPresent.join(', ')}
                 </span>
