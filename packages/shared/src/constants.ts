@@ -184,11 +184,6 @@ export type ReplaySpeed = (typeof REPLAY_SPEEDS)[number];
 export const MAX_PAGE_SIZE = 100 as const;
 export const DEFAULT_PAGE_SIZE = 25 as const;
 
-/** Shown on every prediction surface (P7). */
-export const DISCLAIMER =
-  'Decision support only. PneumoVision is a research prototype and is not a ' +
-  'medical device. It must not be used for clinical decision-making.';
-
 /**
  * Reference numbers from the MedPatch paper (Al Jorf & Shamout, MLHC 2025).
  * Displayed read-only beside our own metrics, always labelled as the paper's.

@@ -4,7 +4,6 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 
 import { apiErrorMessage, getData } from '../lib/api.js';
-import { cn } from '../lib/cn.js';
 import { percent, relativeTime } from '../lib/format.js';
 
 import { ModalityBadges, RiskBadge, Sparkline } from '../components/risk.jsx';
@@ -44,16 +43,16 @@ export function DashboardPage() {
   ];
 
   return (
-    <div className="flex flex-col gap-[22px]">
+    <div className="flex flex-col gap-5">
       <header>
-        <h1 className="text-[28px] font-bold tracking-[-0.02em] text-ink">Ward overview</h1>
-        <p className="mt-1.5 text-ink-secondary">
+        <h1 className="page-title">Ward overview</h1>
+        <p className="page-subtitle">
           Every active stay, highest risk first. Scores refresh automatically.
         </p>
       </header>
 
       {!isLoading && !error && all.length > 0 && (
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4">
+        <div className="grid grid-cols-2 gap-3 min-[1100px]:grid-cols-4">
           <Kpi
             label="Patients monitored"
             value={all.length}
@@ -70,7 +69,7 @@ export function DashboardPage() {
       )}
 
       <Card bodyClassName="p-0">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline px-5 py-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline px-4 py-3">
           <Segmented
             value={ward}
             onChange={setWard}
@@ -81,7 +80,7 @@ export function DashboardPage() {
             value={minRisk}
             onChange={(e) => setMinRisk(Number(e.target.value))}
             aria-label="Filter by minimum risk"
-            className="field-input"
+            className="field-input w-auto"
           >
             <option value={0}>Any risk</option>
             <option value={0.25}>Moderate and above</option>
@@ -103,7 +102,7 @@ export function DashboardPage() {
           />
         ) : (
           <div className="w-full min-w-0 overflow-x-auto">
-            <table className="w-full min-w-[880px] text-sm">
+            <table className="w-full min-w-[880px] text-[13px]">
               <thead>
                 <tr className="table-head">
                   {[
@@ -122,11 +121,11 @@ export function DashboardPage() {
               </thead>
               <tbody>
                 {rows.map((row) => (
-                  <tr key={row.stayId} className="border-t border-hairline hover:bg-softer">
-                    <td className="px-3.5 py-3 pl-5">
+                  <tr key={row.stayId} className="border-t border-hairline hover:bg-surface-hover">
+                    <td className="whitespace-nowrap px-3.5 py-2.5 pl-4">
                       <Link
                         to={`/stays/${row.stayId}`}
-                        className="font-semibold text-ink hover:underline"
+                        className="font-semibold text-ink hover:text-accent-ink hover:underline"
                       >
                         {row.pseudoId}
                       </Link>
@@ -134,31 +133,26 @@ export function DashboardPage() {
                         {row.age}y · {row.sex}
                       </div>
                     </td>
-                    <td className="px-3.5 py-3 text-ink-secondary">
+                    <td className="whitespace-nowrap px-3.5 py-2.5 text-ink-secondary">
                       {row.ward}
                       <span className="text-ink-muted"> · {row.bedLabel}</span>
                     </td>
-                    <td className="px-3.5 py-3">
+                    <td className="px-3.5 py-2.5">
                       <RiskBadge probability={row.mortality} />
                     </td>
-                    <td className="px-3.5 py-3">
+                    <td className="px-3.5 py-2.5">
                       <Sparkline
                         values={row.sparkline}
                         ariaLabel={`Mortality trend for ${row.pseudoId}, latest ${percent(row.mortality)}`}
                       />
                     </td>
-                    <td
-                      className={cn(
-                        'tnum px-3.5 py-3',
-                        row.pneumonia === null ? 'text-ink-muted' : 'font-medium text-ink',
-                      )}
-                    >
-                      {percent(row.pneumonia)}
+                    <td className="px-3.5 py-2.5">
+                      <RiskBadge probability={row.pneumonia} />
                     </td>
-                    <td className="px-3.5 py-3">
+                    <td className="px-3.5 py-2.5">
                       <ModalityBadges availability={row.availability} />
                     </td>
-                    <td className="px-3.5 py-3">
+                    <td className="px-3.5 py-2.5">
                       {row.openAlerts > 0 ? (
                         <Link
                           to={`/alerts?stayId=${row.stayId}`}
@@ -171,7 +165,7 @@ export function DashboardPage() {
                         <span className="text-xs text-ink-muted">—</span>
                       )}
                     </td>
-                    <td className="whitespace-nowrap px-3.5 py-3 pr-5 text-xs text-ink-secondary">
+                    <td className="whitespace-nowrap px-3.5 py-2.5 pr-4 text-xs text-ink-secondary">
                       {relativeTime(row.lastScoredAt)}
                     </td>
                   </tr>

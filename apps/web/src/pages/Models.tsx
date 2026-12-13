@@ -115,10 +115,10 @@ const PAPER_ABLATIONS: { removed: string; auroc: string; auprc: string }[] = [
 
 export function ModelsPage() {
   return (
-    <div className="flex flex-col gap-[22px]">
+    <div className="flex flex-col gap-5">
       <header>
-        <h1 className="text-[28px] font-bold tracking-[-0.02em] text-ink">Models</h1>
-        <p className="mt-1.5 text-ink-secondary">
+        <h1 className="page-title">Models</h1>
+        <p className="page-subtitle">
           Round 3 model results alongside the MedPatch paper reference.
         </p>
       </header>
@@ -126,7 +126,7 @@ export function ModelsPage() {
       <Card bodyClassName="flex flex-wrap items-center gap-8 p-6">
         <div className="min-w-[260px] flex-1">
           <div className="eyebrow">Active models · Round 3</div>
-          <h2 className="mt-1.5 text-[22px] font-bold tracking-[-0.02em] text-ink">
+          <h2 className="mt-1 text-lg font-semibold tracking-[-0.01em] text-ink">
             MedPatch confidence-guided fusion
           </h2>
           <p className="mt-1.5 text-sm text-ink-secondary">
@@ -170,7 +170,7 @@ export function ModelsPage() {
               {HEADLINE.map((row) => (
                 <tr
                   key={`${row.task}-${row.setting}`}
-                  className="border-t border-hairline hover:bg-softer"
+                  className="border-t border-hairline hover:bg-surface-hover"
                 >
                   <td className="px-3.5 py-3 pl-5 font-medium text-ink">{row.task}</td>
                   <td className="px-3.5 py-3 text-ink-secondary">{row.setting}</td>
@@ -205,7 +205,7 @@ export function ModelsPage() {
             </thead>
             <tbody>
               {MEASURED_RUNS.map((row) => (
-                <tr key={row.task} className="border-t border-hairline hover:bg-softer">
+                <tr key={row.task} className="border-t border-hairline hover:bg-surface-hover">
                   <td className="px-3.5 py-3 pl-5">
                     <div className="font-medium text-ink">{row.task}</div>
                     <div className="mt-0.5 text-xs text-ink-secondary">{row.run}</div>
@@ -238,7 +238,7 @@ export function ModelsPage() {
             </thead>
             <tbody>
               {ABLATION_RESULTS.map((row) => (
-                <tr key={row.task} className="border-t border-hairline hover:bg-softer">
+                <tr key={row.task} className="border-t border-hairline hover:bg-surface-hover">
                   <td className="px-3.5 py-3 pl-5 font-medium text-ink">{row.task}</td>
                   <td className="tnum px-3.5 py-3 text-ink">{row.mainAuroc}</td>
                   <td className="tnum px-3.5 py-3 text-ink">{row.withoutAuroc}</td>
@@ -271,7 +271,7 @@ export function ModelsPage() {
             </thead>
             <tbody>
               {PNEUMONIA_READERS.map((row) => (
-                <tr key={row.source} className="border-t border-hairline hover:bg-softer">
+                <tr key={row.source} className="border-t border-hairline hover:bg-surface-hover">
                   <td className="px-3.5 py-3 pl-5 font-medium text-ink">{row.source}</td>
                   <td className="px-3.5 py-3 text-ink-secondary">{row.encoder}</td>
                   <td className="tnum px-3.5 py-3 pr-5 text-ink">{row.auroc}</td>
@@ -296,7 +296,7 @@ export function ModelsPage() {
               </thead>
               <tbody>
                 {SINGLE_SOURCE.map((row) => (
-                  <tr key={row.source} className="border-t border-hairline hover:bg-softer">
+                  <tr key={row.source} className="border-t border-hairline hover:bg-surface-hover">
                     <td className="px-3.5 py-3 pl-5 font-medium text-ink">{row.source}</td>
                     <td className="px-3.5 py-3 text-ink-secondary">{row.encoder}</td>
                     <td className="tnum px-3.5 py-3 text-ink">{row.mortality}</td>
@@ -320,7 +320,7 @@ export function ModelsPage() {
               </thead>
               <tbody>
                 {PAPER_ABLATIONS.map((row) => (
-                  <tr key={row.removed} className="border-t border-hairline hover:bg-softer">
+                  <tr key={row.removed} className="border-t border-hairline hover:bg-surface-hover">
                     <td className="px-3.5 py-3 pl-5 font-medium text-ink">{row.removed}</td>
                     <td className="tnum px-3.5 py-3 text-ink">{row.auroc}</td>
                     <td className="tnum px-3.5 py-3 pr-5 text-ink">{row.auprc}</td>

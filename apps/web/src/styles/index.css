@@ -3,17 +3,16 @@
 @tailwind utilities;
 
 /**
- * Design tokens.
+ * Design tokens — "Clinical clean" (apps/web/DESIGN.md is the spec).
  *
- * Surfaces, ink, accent and the sidebar plane come from
- * docs/design/pneumovision-demo.html: a warm page plane, white cards, a navy
- * sidebar and a muted teal-blue accent.
+ * A cool grey page plane, white cards and sidebar, one blue accent for UI
+ * chrome, hairline borders and almost no shadow.
  *
- * The data-visualisation colours are NOT part of that port. The two
+ * The data-visualisation colours are NOT part of the redesign. The two
  * categorical series (mortality / pneumonia), the sequential ramp and the four
  * status *fill* hexes are unchanged — they were checked with the palette
- * validator for colour-vision safety against these surfaces. Do not edit a
- * series, seq or status-band value without re-running it.
+ * validator for colour-vision safety. Do not edit a series, seq or
+ * status-band value without re-running it.
  *
  * Dark mode is a *selected* set of steps for the dark surface, not an
  * automatic inversion. It is declared twice, once for the OS preference and
@@ -25,55 +24,59 @@
   color-scheme: light;
 
   /* Surfaces */
-  --surface-1: #ffffff; /* cards, tables, chart surface */
-  --surface-2: #f5efeb; /* page plane */
-  --surface-3: #faf7f5; /* raised: table headers, wells, inputs */
+  --surface-1: #ffffff; /* cards, tables, sidebar, inputs */
+  --surface-2: #f6f7f9; /* page plane */
+  --surface-3: #f9fafb; /* table headers, wells, segmented tracks */
+  --surface-hover: #f2f4f7; /* row and ghost-button hover */
 
-  /* Ink */
-  --text-primary: #2f4156;
-  --text-secondary: #5b6b7a;
-  --text-muted: #67788a; /* 4.58:1 on --surface-1; the old #898781 was 3.6:1 */
+  /* Ink — contrast on --surface-1 */
+  --text-primary: #0f172a; /* 16.9:1 */
+  --text-secondary: #475467; /* 7.6:1 */
+  --text-muted: #5b6472; /* 5.9:1 */
 
   /*
    * Accent — UI chrome only. Never a data colour, and never the reverse:
-   * --series-mortality used to double as the brand blue, which held a
-   * validated series slot hostage to the brand.
+   * the series slots are reserved for the charts.
    */
-  --accent: #567c8d;
-  --accent-ink: #4a6878; /* accent as type/links: 4.9:1 on --surface-1 */
+  --accent: #1f4fd1; /* 6.6:1 on white */
+  --accent-hover: #1a43b3;
+  --accent-ink: #1a44b8; /* accent as type/links */
   --on-accent: #ffffff;
+  --accent-rgb: 31, 79, 209;
+  --ink-rgb: 15, 23, 42;
 
-  /* Tinted fills: --soft for selected/tracks, --softer for hover/chips */
-  --soft: #c8d9e6;
-  --softer: #e7eef4;
+  /* Tinted fills: --soft for selected/outlines, --softer for active/chips */
+  --soft: #d6e2fb;
+  --softer: #eef3fd;
 
-  /* Sidebar plane — its own ink pair, because it is dark in both themes. */
-  --sidebar: #2f4156;
-  --sidebar-ink: #ffffff;
-  --sidebar-muted: #c8d9e6;
-  --sidebar-active: rgba(200, 217, 230, 0.18);
-  --cta: #c8d9e6;
-  --cta-ink: #2f4156;
+  /* Sidebar plane: white like the cards, separated by a hairline. */
+  --sidebar: #ffffff;
+  --sidebar-ink: #0f172a;
+  --sidebar-muted: #475467;
+  --sidebar-active: #eef3fd;
+  --cta: #1f4fd1;
+  --cta-ink: #ffffff;
 
   /* Login backdrop */
-  --glow: rgba(200, 217, 230, 0.55);
-  --halo: rgba(245, 239, 235, 0.95);
+  --glow: rgba(31, 79, 209, 0.08);
+  --halo: rgba(246, 247, 249, 0.94);
 
   /*
    * Elevation and geometry. A per-theme shadow cannot be expressed in the
    * Tailwind config (it is static), so it lives here and reaches Tailwind as
-   * shadow-card. Note the dark value is a transparent shadow, not `none`:
-   * `none` is illegal inside the comma list Tailwind's shadow utilities build,
-   * which would invalidate the whole declaration and any ring with it.
+   * shadow-card. The dark value is a transparent shadow, not `none`: `none`
+   * is illegal inside the comma list Tailwind's shadow utilities build.
    */
-  --shadow-card: 0 1px 2px rgba(47, 65, 86, 0.06), 0 4px 16px rgba(47, 65, 86, 0.04);
-  --radius-card: 16px;
-  --radius-control: 10px;
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --shadow-pop: 0 8px 24px rgba(15, 23, 42, 0.12);
+  --radius-card: 8px;
+  --radius-control: 6px;
 
-  /* Chart chrome */
-  --grid: rgba(47, 65, 86, 0.1);
-  --axis: rgba(47, 65, 86, 0.3);
-  --border: rgba(47, 65, 86, 0.13);
+  /* Chart chrome and hairlines */
+  --grid: rgba(15, 23, 42, 0.08);
+  --axis: rgba(15, 23, 42, 0.28);
+  --border: #e3e6eb;
+  --border-strong: #cdd2da;
 
   /* Categorical series — slot order is the CVD-safety mechanism. */
   --series-mortality: #2a78d6; /* slot 1, blue */
@@ -97,10 +100,7 @@
   --status-serious: #ec835a;
   --status-critical: #d03b3b;
 
-  /*
-   * Text-safe companions. The ramp above is a *fill* ramp; these are the only
-   * values allowed to colour type or a glyph. Light: 5.5-6.2:1 on --surface-1.
-   */
+  /* Text-safe companions: the only status values allowed to colour type. */
   --status-good-ink: #0b7a0b;
   --status-warning-ink: #8a5d00;
   --status-serious-ink: #a2482a;
@@ -125,36 +125,42 @@
   @media (prefers-color-scheme: dark) {
     color-scheme: dark;
 
-    --surface-1: #16212d;
-    --surface-2: #0f1821;
-    --surface-3: #1e2b39;
+    --surface-1: #11161d;
+    --surface-2: #0b0f14;
+    --surface-3: #161c24;
+    --surface-hover: #1b222c;
 
-    --text-primary: #e8eef3;
-    --text-secondary: #a9b7c4;
-    --text-muted: #8fa0ae; /* 6.1:1 on --surface-1 */
+    --text-primary: #e6eaf0;
+    --text-secondary: #a3adba;
+    --text-muted: #8b96a5; /* 6.0:1 on --surface-1 */
 
-    --accent: #8fb3c4;
-    --accent-ink: #8fb3c4;
-    --on-accent: #0f1821;
+    --accent: #6e9bff;
+    --accent-hover: #8aafff;
+    --accent-ink: #8db0ff;
+    --on-accent: #0b0f14;
+    --accent-rgb: 110, 155, 255;
+    --ink-rgb: 0, 0, 0;
 
-    --soft: rgba(143, 179, 196, 0.24);
-    --softer: rgba(143, 179, 196, 0.1);
+    --soft: rgba(110, 155, 255, 0.24);
+    --softer: rgba(110, 155, 255, 0.1);
 
-    --sidebar: #0b131b;
-    --sidebar-ink: #e8eef3;
-    --sidebar-muted: #a9b7c4;
-    --sidebar-active: rgba(143, 179, 196, 0.16);
-    --cta: #8fb3c4;
-    --cta-ink: #0f1821;
+    --sidebar: #0e1319;
+    --sidebar-ink: #e6eaf0;
+    --sidebar-muted: #a3adba;
+    --sidebar-active: rgba(110, 155, 255, 0.14);
+    --cta: #6e9bff;
+    --cta-ink: #0b0f14;
 
-    --glow: rgba(86, 124, 141, 0.3);
-    --halo: rgba(15, 24, 33, 0.92);
+    --glow: rgba(110, 155, 255, 0.16);
+    --halo: rgba(11, 15, 20, 0.92);
 
     --shadow-card: 0 0 0 0 transparent;
+    --shadow-pop: 0 8px 24px rgba(0, 0, 0, 0.5);
 
     --grid: rgba(255, 255, 255, 0.08);
     --axis: rgba(255, 255, 255, 0.24);
-    --border: rgba(255, 255, 255, 0.11);
+    --border: rgba(255, 255, 255, 0.09);
+    --border-strong: rgba(255, 255, 255, 0.18);
 
     --series-mortality: #3987e5;
     --series-pneumonia: #d95926;
@@ -186,36 +192,42 @@
 :root[data-theme='dark'] {
   color-scheme: dark;
 
-  --surface-1: #16212d;
-  --surface-2: #0f1821;
-  --surface-3: #1e2b39;
+  --surface-1: #11161d;
+  --surface-2: #0b0f14;
+  --surface-3: #161c24;
+  --surface-hover: #1b222c;
 
-  --text-primary: #e8eef3;
-  --text-secondary: #a9b7c4;
-  --text-muted: #8fa0ae;
+  --text-primary: #e6eaf0;
+  --text-secondary: #a3adba;
+  --text-muted: #8b96a5; /* 6.0:1 on --surface-1 */
 
-  --accent: #8fb3c4;
-  --accent-ink: #8fb3c4;
-  --on-accent: #0f1821;
+  --accent: #6e9bff;
+  --accent-hover: #8aafff;
+  --accent-ink: #8db0ff;
+  --on-accent: #0b0f14;
+  --accent-rgb: 110, 155, 255;
+  --ink-rgb: 0, 0, 0;
 
-  --soft: rgba(143, 179, 196, 0.24);
-  --softer: rgba(143, 179, 196, 0.1);
+  --soft: rgba(110, 155, 255, 0.24);
+  --softer: rgba(110, 155, 255, 0.1);
 
-  --sidebar: #0b131b;
-  --sidebar-ink: #e8eef3;
-  --sidebar-muted: #a9b7c4;
-  --sidebar-active: rgba(143, 179, 196, 0.16);
-  --cta: #8fb3c4;
-  --cta-ink: #0f1821;
+  --sidebar: #0e1319;
+  --sidebar-ink: #e6eaf0;
+  --sidebar-muted: #a3adba;
+  --sidebar-active: rgba(110, 155, 255, 0.14);
+  --cta: #6e9bff;
+  --cta-ink: #0b0f14;
 
-  --glow: rgba(86, 124, 141, 0.3);
-  --halo: rgba(15, 24, 33, 0.92);
+  --glow: rgba(110, 155, 255, 0.16);
+  --halo: rgba(11, 15, 20, 0.92);
 
   --shadow-card: 0 0 0 0 transparent;
+  --shadow-pop: 0 8px 24px rgba(0, 0, 0, 0.5);
 
   --grid: rgba(255, 255, 255, 0.08);
   --axis: rgba(255, 255, 255, 0.24);
-  --border: rgba(255, 255, 255, 0.11);
+  --border: rgba(255, 255, 255, 0.09);
+  --border-strong: rgba(255, 255, 255, 0.18);
 
   --series-mortality: #3987e5;
   --series-pneumonia: #d95926;
@@ -226,6 +238,7 @@
   --seq-550: #5598e7;
   --seq-700: #9ec5f4;
 
+  /* Status fills are intentionally NOT overridden. */
   --status-good-ink: #5bd45b;
   --status-warning-ink: #fab219;
   --status-serious-ink: #f09a78;
@@ -317,30 +330,46 @@ select {
    */
   .table-head th {
     text-align: left;
-    padding: 12px 14px;
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--text-secondary);
+    padding: 10px 14px;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 16px;
+    color: var(--text-muted);
     background-color: var(--surface-3);
+    border-bottom: 1px solid var(--border);
     white-space: nowrap;
   }
 
   .table-head th:first-child {
-    padding-left: 20px;
+    padding-left: 16px;
   }
 
   .table-head th:last-child {
-    padding-right: 20px;
+    padding-right: 16px;
   }
 
-  /* Small uppercase section label. */
+  /* Small section label, sentence case (DESIGN.md: no letter-spaced caps). */
   .eyebrow {
-    font-size: 11px;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 16px;
+    letter-spacing: 0.01em;
+    color: var(--text-muted);
+  }
+
+  /* Page heading pair, shared by every page (DESIGN.md §3). */
+  .page-title {
+    font-size: 24px;
     font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    line-height: 32px;
+    letter-spacing: -0.015em;
+    color: var(--text-primary);
+  }
+
+  .page-subtitle {
+    margin-top: 4px;
+    font-size: 14px;
+    line-height: 20px;
     color: var(--text-secondary);
   }
 
@@ -426,13 +455,14 @@ select {
   }
 
   .badge-on {
-    background-color: var(--softer);
+    background-color: var(--surface-3);
+    border: 1px solid var(--border);
     color: var(--text-primary);
   }
 
   .badge-off {
-    border: 1px dashed var(--border);
-    color: var(--text-secondary);
+    border: 1px dashed var(--border-strong);
+    color: var(--text-muted);
   }
 
   /*
@@ -448,8 +478,9 @@ select {
 
   /* Neutral status pill, for states with no risk meaning (queued, running). */
   .chip-neutral {
-    background-color: var(--softer);
-    color: var(--text-primary);
+    background-color: var(--surface-3);
+    color: var(--text-secondary);
+    box-shadow: inset 0 0 0 1px var(--border);
   }
 
   /*
@@ -458,17 +489,31 @@ select {
    * the analyze form all need it identically.
    */
   .field-input {
-    height: 44px;
-    padding: 0 14px;
+    height: 40px;
+    padding: 0 12px;
     border-radius: var(--radius-control);
     border: 1px solid var(--border);
-    background-color: var(--surface-3);
+    background-color: var(--surface-1);
     color: var(--text-primary);
+    font-size: 14px;
     outline: none;
+    transition:
+      border-color 0.15s,
+      box-shadow 0.15s;
+  }
+
+  .field-input:hover {
+    border-color: var(--border-strong);
   }
 
   .field-input:focus {
     border-color: var(--accent);
+  }
+
+  .field-input:disabled {
+    background-color: var(--surface-3);
+    color: var(--text-muted);
+    cursor: not-allowed;
   }
 
   /*
@@ -477,8 +522,9 @@ select {
    * weak to be the only one.
    */
   .field-input:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
+    border-color: var(--accent);
+    outline: 3px solid var(--soft);
+    outline-offset: 0;
   }
 
   /*
@@ -488,13 +534,11 @@ select {
    */
   label.field-input:focus-within {
     border-color: var(--accent);
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
+    outline: 3px solid var(--soft);
+    outline-offset: 0;
   }
 
-  /* Selects are denser than text inputs in the demo. */
   select.field-input {
-    height: 44px;
     padding: 0 10px;
     font-size: 13px;
   }
@@ -502,8 +546,46 @@ select {
   textarea.field-input {
     height: auto;
     min-height: 96px;
-    padding: 12px 14px;
+    padding: 10px 12px;
     resize: vertical;
+  }
+
+  /* Tables inside cards scroll sideways on narrow screens instead of crushing. */
+  .table-scroll {
+    width: 100%;
+    min-width: 0;
+    overflow-x: auto;
+  }
+
+  /* Popovers and menus: the one raised level (DESIGN.md §6). */
+  .popover {
+    background-color: var(--surface-1);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-pop);
+  }
+}
+
+/* L1 entrance: the page content fades in on each route change (DESIGN.md §7). */
+@keyframes pv-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.page-enter {
+  animation: pv-enter 0.18s ease-out both;
+}
+
+/* Touch targets: 44px below 600px (DESIGN.md §9). */
+@media (max-width: 599px) {
+  .field-input {
+    min-height: 44px;
   }
 }
 

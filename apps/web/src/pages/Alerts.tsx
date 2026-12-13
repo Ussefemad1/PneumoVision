@@ -90,10 +90,10 @@ export function AlertsPage() {
   };
 
   return (
-    <div className="flex flex-col gap-[22px]">
+    <div className="flex flex-col gap-5">
       <header>
-        <h1 className="text-[28px] font-bold tracking-[-0.02em] text-ink">Alerts</h1>
-        <p className="mt-1.5 text-ink-secondary">
+        <h1 className="page-title">Alerts</h1>
+        <p className="page-subtitle">
           Threshold crossings from the alert engine, live. Acknowledge to claim one.
         </p>
       </header>

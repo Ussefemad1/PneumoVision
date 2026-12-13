@@ -3,6 +3,7 @@ import { ANALYZE_LIMITS, NOTE_TYPES_BY_TASK, type NoteType, type Task } from '@p
 import { cn } from '../../lib/cn.js';
 import { readText } from '../../lib/files.js';
 import { Button } from '../../components/ui.jsx';
+import { Icon } from '../../components/icons.jsx';
 
 export interface DraftNote {
   id: string;
@@ -123,7 +124,7 @@ export function NotesEditor({
                 aria-label={`Remove note ${n}`}
                 onClick={() => onNotes(notes.filter((x) => x.id !== note.id))}
               >
-                ✕
+                <Icon name="x" size={14} />
               </Button>
             </div>
 

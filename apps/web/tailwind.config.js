@@ -16,18 +16,23 @@ export default {
           1: 'var(--surface-1)',
           2: 'var(--surface-2)',
           3: 'var(--surface-3)',
+          hover: 'var(--surface-hover)',
         },
         ink: {
           DEFAULT: 'var(--text-primary)',
           secondary: 'var(--text-secondary)',
           muted: 'var(--text-muted)',
         },
-        hairline: 'var(--border)',
+        hairline: {
+          DEFAULT: 'var(--border)',
+          strong: 'var(--border-strong)',
+        },
         grid: 'var(--grid)',
         axis: 'var(--axis)',
         // UI chrome. Keeps the brand off the CVD-validated series slots.
         accent: {
           DEFAULT: 'var(--accent)',
+          hover: 'var(--accent-hover)',
           ink: 'var(--accent-ink)',
           on: 'var(--on-accent)',
         },
@@ -78,14 +83,14 @@ export default {
       // silently reshape every existing rounded-lg well and badge, where 16px
       // is far too round, and the diff would be invisible in review.
       borderRadius: {
-        card: 'var(--radius-card)', // 16px — card-level surfaces
-        control: 'var(--radius-control)', // 10px — buttons, inputs, pills
+        card: 'var(--radius-card)', // 8px — card-level surfaces
+        control: 'var(--radius-control)', // 6px — buttons, inputs, nav items
       },
       // A per-theme shadow is not expressible here (the config is static), so
       // it comes from a variable that dark mode redefines. That value is a
       // transparent shadow rather than `none`, because `none` inside the comma
       // list Tailwind builds would invalidate the declaration and any ring.
-      boxShadow: { card: 'var(--shadow-card)' },
+      boxShadow: { card: 'var(--shadow-card)', pop: 'var(--shadow-pop)' },
       fontFamily: {
         sans: ['Inter Variable', 'Inter', 'system-ui', '-apple-system', 'Segoe UI', 'sans-serif'],
       },

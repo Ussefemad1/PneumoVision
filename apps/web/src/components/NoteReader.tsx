@@ -64,7 +64,7 @@ export function NoteReader({
               above
                 ? {
                     backgroundColor: sequentialBlue(segment.confidence),
-                    color: segment.confidence > 0.6 ? '#ffffff' : 'inherit',
+                    color: segment.confidence > 0.6 ? 'var(--surface-1)' : 'inherit',
                     textDecoration: 'underline',
                     textDecorationStyle: 'solid',
                     textDecorationThickness: '2px',

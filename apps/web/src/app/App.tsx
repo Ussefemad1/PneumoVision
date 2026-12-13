@@ -77,9 +77,9 @@ export function RequireAuth() {
       <div className="flex min-h-screen flex-col min-[900px]:flex-row">
         <div
           aria-hidden="true"
-          className="h-16 bg-sidebar min-[900px]:h-screen min-[900px]:w-[248px] min-[900px]:flex-none"
+          className="h-16 border-b border-hairline bg-sidebar min-[900px]:h-screen min-[900px]:w-[240px] min-[900px]:flex-none min-[900px]:border-b-0 min-[900px]:border-r"
         />
-        <div className="flex w-full min-w-0 max-w-[1440px] flex-1 flex-col gap-[22px] px-4 py-6 min-[900px]:px-10 min-[900px]:py-7">
+        <div className="flex w-full min-w-0 max-w-[1360px] flex-1 flex-col gap-5 px-4 py-5 min-[900px]:px-8 min-[900px]:py-7">
           <Skeleton className="h-14 w-full" />
           <Skeleton className="h-64 w-full" />
         </div>

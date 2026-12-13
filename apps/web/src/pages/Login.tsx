@@ -8,14 +8,10 @@ import { Icon } from '../components/icons.jsx';
 import { LogoMark, Wordmark } from '../components/Logo.jsx';
 
 /**
- * Sign-in. The lungs artwork is purely decorative (alt="") and sits behind a
- * radial glow; the heading block gets its own halo so the wordmark stays
- * readable over the artwork in both themes.
- *
- * The two artwork variants are swapped with Tailwind's `dark:` variant — the
- * one place it is still the right tool, because this is an asset swap, not a
- * colour. It covers both theme paths: lib/theme.ts mirrors a `.dark` class as
- * well as stamping `data-theme`.
+ * Sign-in: a form column beside a quiet artwork panel (apps/web/DESIGN.md).
+ * The lungs artwork is decorative (alt=""). The two variants are swapped with
+ * Tailwind's `dark:` variant — an asset swap, not a colour; lib/theme.ts
+ * mirrors a `.dark` class as well as stamping `data-theme`.
  */
 export function LoginPage() {
   const { user, isLoading, login } = useAuth();
@@ -38,105 +34,109 @@ export function LoginPage() {
   };
 
   return (
-    <div
-      className="relative grid min-h-screen place-items-center overflow-hidden px-6 py-10"
-      style={{
-        background:
-          'radial-gradient(ellipse 45% 55% at 50% 50%, var(--glow) 0%, transparent 100%), var(--surface-2)',
-      }}
-    >
-      <img
-        src="/brand/lungs-light.png"
-        alt=""
-        aria-hidden="true"
-        className="pointer-events-none absolute left-1/2 top-1/2 w-[1000px] max-w-none -translate-x-1/2 -translate-y-1/2 opacity-70 dark:hidden"
-      />
-      <img
-        src="/brand/lungs-dark.png"
-        alt=""
-        aria-hidden="true"
-        className="pointer-events-none absolute left-1/2 top-1/2 hidden w-[1000px] max-w-none -translate-x-1/2 -translate-y-1/2 opacity-45 dark:block"
-      />
-
-      <div className="relative flex w-full max-w-[440px] flex-col items-center gap-7">
-        <div
-          className="flex flex-col items-center gap-3.5 rounded-[28px] px-6 py-7 text-center min-[560px]:px-10"
-          style={{
-            background:
-              'radial-gradient(ellipse 60% 62% at 50% 50%, var(--halo) 45%, transparent 100%)',
-          }}
-        >
-          {/* Brand tile: fixed hexes, like LogoMark — the mark is brand, not theme. */}
+    <div className="grid min-h-screen bg-surface-1 min-[960px]:grid-cols-[minmax(420px,520px)_1fr]">
+      <div className="flex flex-col px-6 py-8 min-[560px]:px-12">
+        <div className="flex items-center gap-2.5">
           <span
             aria-hidden="true"
-            className="grid h-[68px] w-[68px] place-items-center rounded-[18px] bg-[#2f4156] dark:bg-[#1e2b39]"
+            className="grid h-9 w-9 place-items-center rounded-control bg-accent"
           >
-            <LogoMark size={44} onDark />
+            <LogoMark size={26} onDark />
           </span>
-          <h1 className="text-[46px] font-extrabold leading-none tracking-[-0.035em] text-ink min-[560px]:text-[64px]">
+          <span className="text-[17px] font-bold tracking-[-0.01em] text-ink">
             <Wordmark />
-          </h1>
-          <p className="text-[17px] font-medium text-ink min-[560px]:text-[19px]">
-            See the reasoning behind every risk score.
-          </p>
+          </span>
         </div>
 
-        <form
-          onSubmit={onSubmit}
-          className="card flex w-full flex-col gap-[18px] rounded-[20px] p-7 min-[560px]:px-8"
-        >
-          <label className="flex flex-col gap-2 text-[13px] font-semibold text-ink" htmlFor="email">
-            Email
-            <input
-              id="email"
-              type="email"
-              autoComplete="username"
-              placeholder="name@hospital.org"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="field-input w-full text-sm font-normal"
-            />
-          </label>
-
-          <label
-            className="flex flex-col gap-2 text-[13px] font-semibold text-ink"
-            htmlFor="password"
-          >
-            Password
-            <input
-              id="password"
-              type="password"
-              autoComplete="current-password"
-              placeholder="••••••••"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="field-input w-full text-sm font-normal"
-            />
-          </label>
-
-          {error && (
-            <p
-              role="alert"
-              className="note-critical flex items-start gap-2 px-3.5 py-3 text-[13px]"
-            >
-              <span aria-hidden="true">■</span>
-              {error}
-            </p>
-          )}
-
-          <Button type="submit" variant="primary" className="h-[50px] w-full" disabled={submitting}>
-            {submitting ? 'Signing in…' : 'Sign in'}
-          </Button>
-
-          {/* TODO(phase-3): TOTP step at /login/mfa, mandatory for admin. */}
-
-          <p className="flex items-center justify-center gap-2 text-xs text-ink-muted">
-            <Icon name="shield" size={14} className="flex-none" />
-            Research prototype · not a medical device
+        <div className="mx-auto flex w-full max-w-[360px] flex-1 flex-col justify-center py-12">
+          <h1 className="text-[26px] font-semibold leading-8 tracking-[-0.02em] text-ink">
+            Sign in
+          </h1>
+          <p className="mt-1.5 text-sm text-ink-secondary">
+            Multimodal risk scores for pneumonia and mortality, with the reasoning behind each one.
           </p>
-        </form>
+
+          <form onSubmit={onSubmit} className="mt-8 flex flex-col gap-4">
+            <label
+              className="flex flex-col gap-1.5 text-[13px] font-medium text-ink"
+              htmlFor="email"
+            >
+              Email
+              <input
+                id="email"
+                type="email"
+                autoComplete="username"
+                placeholder="name@hospital.org"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="field-input w-full font-normal"
+              />
+            </label>
+
+            <label
+              className="flex flex-col gap-1.5 text-[13px] font-medium text-ink"
+              htmlFor="password"
+            >
+              Password
+              <input
+                id="password"
+                type="password"
+                autoComplete="current-password"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="field-input w-full font-normal"
+              />
+            </label>
+
+            {error && (
+              <p
+                role="alert"
+                className="note-critical flex items-start gap-2 px-3 py-2.5 text-[13px]"
+              >
+                <Icon name="alert" size={16} className="mt-px flex-none" />
+                {error}
+              </p>
+            )}
+
+            <Button
+              type="submit"
+              variant="primary"
+              className="mt-2 h-10 w-full"
+              disabled={submitting}
+            >
+              {submitting ? 'Signing in…' : 'Sign in'}
+            </Button>
+
+            {/* TODO(phase-3): TOTP step at /login/mfa, mandatory for admin. */}
+          </form>
+        </div>
+      </div>
+
+      <div
+        aria-hidden="true"
+        className="relative hidden overflow-hidden border-l border-hairline bg-surface-2 min-[960px]:block"
+      >
+        <img
+          src="/brand/lungs-light.png"
+          alt=""
+          className="pointer-events-none absolute left-1/2 top-1/2 w-[900px] max-w-none -translate-x-1/2 -translate-y-1/2 opacity-60 dark:hidden"
+        />
+        <img
+          src="/brand/lungs-dark.png"
+          alt=""
+          className="pointer-events-none absolute left-1/2 top-1/2 hidden w-[900px] max-w-none -translate-x-1/2 -translate-y-1/2 opacity-40 dark:block"
+        />
+        <div className="absolute inset-x-0 bottom-0 p-10">
+          <div className="popover max-w-[420px] p-5">
+            <div className="eyebrow">MedPatch confidence-guided fusion</div>
+            <p className="mt-1.5 text-sm text-ink">
+              Vitals, chest X-rays and radiology reports, fused into one score — with each
+              source&apos;s own reading shown beside it.
+            </p>
+          </div>
+        </div>
       </div>
     </div>
   );

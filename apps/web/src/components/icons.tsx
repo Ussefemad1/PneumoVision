@@ -1,5 +1,5 @@
 /**
- * Icon set ported from docs/design/pneumovision-demo.html (the `IC` map).
+ * Inline SVG icon set (24x24 strokes, lucide-style).
  *
  * Inline SVG rather than an icon package: the app had no icon dependency and
  * twenty 24x24 stroke paths are not worth one. Every icon inherits
@@ -89,6 +89,20 @@ const PATHS = {
     </>
   ),
   check: <path d="M20 6 9 17l-5-5" />,
+  x: <path d="M18 6 6 18M6 6l12 12" />,
+  minus: <path d="M5 12h14" />,
+  alert: (
+    <>
+      <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" />
+      <path d="M12 9v4M12 17h.01" />
+    </>
+  ),
+  inbox: (
+    <>
+      <path d="M22 12h-6l-2 3h-4l-2-3H2" />
+      <path d="M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.8 4H7.2a2 2 0 0 0-1.7 1.1z" />
+    </>
+  ),
   sun: (
     <>
       <circle cx="12" cy="12" r="4" />

@@ -67,11 +67,11 @@ export function AnalysesPage() {
   ];
 
   return (
-    <div className="flex flex-col gap-[22px]">
+    <div className="flex flex-col gap-5">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-[28px] font-bold tracking-[-0.02em] text-ink">Analyses</h1>
-          <p className="mt-1.5 text-ink-secondary">
+          <h1 className="page-title">Analyses</h1>
+          <p className="page-subtitle">
             Runs you have submitted, newest first. Reports stay available after you leave them.
           </p>
         </div>
@@ -164,7 +164,7 @@ function AnalysisRow({
   const used = new Set<string>(analysis.inputsUsed.map((m) => m.toUpperCase()));
 
   return (
-    <tr className="border-t border-hairline hover:bg-softer">
+    <tr className="border-t border-hairline hover:bg-surface-hover">
       <td className="px-3.5 py-3 pl-5 text-ink-secondary">
         <div>{shortDateTime(analysis.createdAt)}</div>
         <div className="text-xs text-ink-muted">{relativeTime(analysis.createdAt)}</div>

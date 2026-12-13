@@ -6,17 +6,16 @@ import { getData } from '../lib/api.js';
 import { cn } from '../lib/cn.js';
 import { useTheme, type ThemeChoice } from '../lib/theme.js';
 import { Icon, type IconName } from '../components/icons.jsx';
-import { DisclaimerScope } from '../components/Disclaimer.jsx';
 import { LogoMark, Wordmark } from '../components/Logo.jsx';
 import { useAuth } from './auth.jsx';
 
 /**
- * App shell: a navy sidebar beside the content column.
+ * App shell: a white sidebar beside the content column (apps/web/DESIGN.md).
  *
- * Below 900px the sidebar becomes a wrapping top bar rather than a drawer —
- * there is no hamburger and nothing is hidden behind a toggle, so every
- * destination stays one tap away and nothing a test asserts on can be
- * responsively hidden.
+ * Below 900px the sidebar becomes a top bar whose links sit in one
+ * horizontally scrolling row rather than a drawer — there is no hamburger and
+ * nothing is hidden behind a toggle, so every destination stays one tap away
+ * and nothing a test asserts on can be responsively hidden.
  */
 
 const NAV: { to: string; label: string; icon: IconName; end?: boolean | undefined }[] = [
@@ -91,12 +90,14 @@ export function Layout() {
   const mainRef = useRef<HTMLElement>(null);
   useRouteAnnouncement(mainRef);
 
+  const { pathname } = useLocation();
   const navClass = ({ isActive }: { isActive: boolean }) =>
     cn(
-      'flex h-[42px] items-center gap-3 rounded-control px-3 text-sm transition',
+      'flex h-9 flex-none items-center gap-2.5 whitespace-nowrap rounded-control px-2.5 text-sm transition max-[599px]:h-11',
+      'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
       isActive
-        ? 'bg-sidebar-active font-semibold text-sidebar-ink shadow-[inset_3px_0_0_var(--soft)]'
-        : 'font-medium text-sidebar-muted hover:bg-sidebar-active hover:text-sidebar-ink',
+        ? 'bg-sidebar-active font-semibold text-accent-ink'
+        : 'font-medium text-sidebar-muted hover:bg-surface-hover hover:text-sidebar-ink',
     );
 
   return (
@@ -110,81 +111,71 @@ export function Layout() {
       <nav
         aria-label="Main"
         className={cn(
-          'flex flex-wrap items-center gap-2 border-b border-white/[0.08] bg-sidebar p-3',
-          'min-[900px]:sticky min-[900px]:top-0 min-[900px]:h-screen min-[900px]:w-[248px]',
-          'min-[900px]:border-b-0 min-[900px]:border-r min-[900px]:border-r-white/[0.08]',
-          'min-[900px]:flex-none min-[900px]:flex-col min-[900px]:flex-nowrap',
-          'min-[900px]:items-stretch min-[900px]:gap-0 min-[900px]:overflow-y-auto min-[900px]:px-4 min-[900px]:py-5',
+          'grid grid-cols-[1fr_auto] items-center gap-x-2 gap-y-2 border-b border-hairline bg-sidebar px-3 py-2.5',
+          'min-[900px]:sticky min-[900px]:top-0 min-[900px]:flex min-[900px]:h-screen min-[900px]:w-[240px]',
+          'min-[900px]:border-b-0 min-[900px]:border-r',
+          'min-[900px]:flex-none min-[900px]:flex-col',
+          'min-[900px]:items-stretch min-[900px]:gap-0 min-[900px]:overflow-y-auto min-[900px]:px-3 min-[900px]:py-4',
         )}
       >
         <button
           onClick={() => void navigate('/')}
-          className="flex items-center gap-2.5 rounded-control px-1 text-left min-[900px]:px-2 min-[900px]:pb-5 min-[900px]:pt-1"
+          className="flex min-w-0 items-center gap-2.5 rounded-control px-1 py-1 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent min-[900px]:mb-4 min-[900px]:px-1.5"
         >
           <span
             aria-hidden="true"
-            className="grid h-10 w-10 flex-none place-items-center rounded-[11px] bg-white/[0.08]"
+            className="grid h-8 w-8 flex-none place-items-center rounded-control bg-accent"
           >
-            <LogoMark size={30} onDark />
+            <LogoMark size={24} onDark />
           </span>
           <span className="min-w-0">
-            <span className="block text-[17px] font-extrabold tracking-[-0.02em] text-sidebar-ink">
-              <Wordmark tone="muted" />
+            <span className="block text-[15px] font-bold leading-5 tracking-[-0.01em] text-sidebar-ink">
+              <Wordmark />
             </span>
-            <span className="block text-xs text-sidebar-muted">Clinical decision support</span>
+            <span className="block text-xs leading-4 text-sidebar-muted">
+              Clinical decision support
+            </span>
           </span>
         </button>
-
-        <NavLink
-          to="/analyze/new"
-          className="flex h-11 items-center justify-center gap-2 rounded-control bg-cta px-4 text-sm font-semibold text-cta-ink transition hover:brightness-105 min-[900px]:mb-5 min-[900px]:w-full"
-        >
-          <Icon name="plus" size={18} strokeWidth={2} />
-          New analysis
-        </NavLink>
-
-        <div className="eyebrow hidden px-3 pb-2 text-sidebar-muted min-[900px]:block">
-          Workspace
-        </div>
-
-        <div className="flex flex-wrap gap-0.5 min-[900px]:flex-col">
-          {NAV.map((item) => (
-            <NavLink key={item.to} to={item.to} end={item.end ?? false} className={navClass}>
-              <Icon name={item.icon} />
-              <span className="min-[900px]:flex-1">{item.label}</span>
-              {item.to === '/alerts' && alertCount > 0 && (
-                <span className="tnum flex h-5 min-w-[22px] items-center justify-center rounded-full bg-status-critical px-1.5 text-xs font-bold text-white">
-                  {alertCount}
-                </span>
-              )}
-            </NavLink>
-          ))}
-        </div>
-
-        <div
-          aria-hidden="true"
-          className="hidden min-[900px]:block min-[900px]:min-h-6 min-[900px]:flex-1"
-        />
-        <div
-          aria-hidden="true"
-          className="hidden h-px bg-white/[0.12] min-[900px]:mx-1 min-[900px]:mb-3 min-[900px]:mt-2 min-[900px]:block"
-        />
-
-        <div className="flex min-[900px]:flex-col">
-          <NavLink to="/replay" className={navClass}>
-            <Icon name="play" />
-            <span className="min-[900px]:flex-1">ICU Replay</span>
-            <span className="rounded-md bg-sidebar-active px-1.5 py-0.5 text-xs font-semibold uppercase tracking-[0.06em] text-sidebar-ink">
-              Demo
-            </span>
-          </NavLink>
-        </div>
 
         <UserCard
           name={user?.name}
           role={user?.role}
           onSignOut={() => void logout()}
-          className="ml-auto min-[900px]:ml-0 min-[900px]:mt-3"
+          className="min-[900px]:order-last min-[900px]:mt-3"
+        />
+
+        <NavLink
+          to="/analyze/new"
+          className="col-span-2 flex h-9 items-center justify-center gap-2 rounded-control bg-cta px-4 text-sm font-semibold text-cta-ink shadow-card transition hover:bg-accent-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent max-[599px]:h-11 min-[900px]:mb-5 min-[900px]:w-full"
+        >
+          <Icon name="plus" size={16} strokeWidth={2} />
+          New analysis
+        </NavLink>
+
+        <div className="col-span-2 -mx-3 flex gap-0.5 overflow-x-auto px-3 min-[900px]:mx-0 min-[900px]:flex-col min-[900px]:overflow-visible min-[900px]:px-0">
+          <div className="eyebrow hidden px-2.5 pb-1.5 min-[900px]:block">Workspace</div>
+          {NAV.map((item) => (
+            <NavLink key={item.to} to={item.to} end={item.end ?? false} className={navClass}>
+              <Icon name={item.icon} size={17} />
+              <span className="min-[900px]:flex-1">{item.label}</span>
+              {item.to === '/alerts' && alertCount > 0 && (
+                <span className="tnum flex h-5 min-w-[20px] items-center justify-center rounded-full bg-status-critical px-1.5 text-xs font-semibold text-accent-on">
+                  {alertCount}
+                </span>
+              )}
+            </NavLink>
+          ))}
+          <div className="eyebrow hidden px-2.5 pb-1.5 pt-5 min-[900px]:block">Tools</div>
+          <NavLink to="/replay" className={navClass}>
+            <Icon name="play" size={17} />
+            <span className="min-[900px]:flex-1">ICU Replay</span>
+          </NavLink>
+        </div>
+
+        <div
+          aria-hidden="true"
+          className="hidden min-[900px]:block min-[900px]:min-h-6 min-[900px]:flex-1"
         />
       </nav>
 
@@ -192,29 +183,11 @@ export function Layout() {
         id="main"
         ref={mainRef}
         tabIndex={-1}
-        className="flex w-full min-w-0 max-w-[1440px] flex-1 flex-col gap-[22px] px-4 py-6 min-[900px]:px-10 min-[900px]:py-7 focus:outline-none"
+        className="flex w-full min-w-0 max-w-[1360px] flex-1 flex-col px-4 py-5 focus:outline-none min-[900px]:px-8 min-[900px]:py-7"
       >
-        <DisclaimerScope>
-          {(hasPageDisclaimer) => (
-            <>
-              <div className="min-w-0 flex-1">
-                <Outlet />
-              </div>
-              {/*
-               * Deliberately NOT role="note": the Disclaimer component owns
-               * that role, and a bare getByRole('note') must stay
-               * unambiguous. Stands down when the page shows the full one,
-               * so the two never stack.
-               */}
-              {!hasPageDisclaimer && (
-                <div className="note-info flex items-center gap-2.5 px-4 py-3 text-xs">
-                  <Icon name="info" size={16} className="flex-none" />
-                  Research prototype · decision support only · not for clinical use · synthetic data
-                </div>
-              )}
-            </>
-          )}
-        </DisclaimerScope>
+        <div key={pathname} className="page-enter min-w-0 flex-1">
+          <Outlet />
+        </div>
       </main>
     </div>
   );
@@ -262,19 +235,20 @@ function UserCard({
   return (
     <div ref={wrap} className={cn('relative', className)}>
       {open && (
-        <div className="card absolute right-0 top-full z-20 mt-2 w-60 p-3 min-[900px]:bottom-full min-[900px]:left-0 min-[900px]:top-auto min-[900px]:mb-2 min-[900px]:w-auto">
+        <div className="popover absolute right-0 top-full z-20 mt-2 w-60 p-3 min-[900px]:bottom-full min-[900px]:left-0 min-[900px]:top-auto min-[900px]:mb-2 min-[900px]:w-auto">
           <ThemeChoices />
         </div>
       )}
-      <div className="flex items-center gap-1.5 rounded-xl border border-white/[0.14] p-1.5">
+      <div className="flex items-center gap-1 rounded-card border-hairline min-[900px]:border min-[900px]:p-1.5">
         <button
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
-          className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-1 py-0.5 text-left transition hover:bg-sidebar-active"
+          aria-label="Account and theme"
+          className="flex min-w-0 flex-1 items-center gap-2.5 rounded-control px-1 py-0.5 text-left transition hover:bg-surface-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
         >
           <span
             aria-hidden="true"
-            className="grid h-[34px] w-[34px] flex-none place-items-center rounded-full bg-sidebar-active text-[13px] font-semibold text-sidebar-ink"
+            className="grid h-8 w-8 flex-none place-items-center rounded-full bg-softer text-xs font-semibold text-accent-ink"
           >
             {initials(name)}
           </span>
@@ -294,7 +268,7 @@ function UserCard({
         <button
           aria-label="Sign out"
           onClick={onSignOut}
-          className="grid h-9 w-9 flex-none place-items-center rounded-lg text-sidebar-muted transition hover:bg-sidebar-active hover:text-sidebar-ink"
+          className="grid h-9 w-9 flex-none place-items-center rounded-control text-sidebar-muted transition hover:bg-surface-hover hover:text-sidebar-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent max-[599px]:h-11 max-[599px]:w-11"
         >
           <Icon name="out" />
         </button>
@@ -316,7 +290,7 @@ function ThemeChoices() {
       <div
         role="radiogroup"
         aria-label="Colour theme"
-        className="flex gap-1 rounded-control bg-surface-3 p-1"
+        className="flex gap-0.5 rounded-control border border-hairline bg-surface-3 p-0.5"
       >
         {options.map((option) => (
           <button
@@ -325,9 +299,9 @@ function ThemeChoices() {
             aria-checked={choice === option.value}
             onClick={() => setChoice(option.value)}
             className={cn(
-              'h-8 flex-1 rounded-lg px-2.5 text-xs transition',
+              'h-8 flex-1 rounded-[5px] px-2.5 text-xs transition',
               choice === option.value
-                ? 'bg-surface-1 font-semibold text-ink shadow-sm'
+                ? 'bg-surface-1 font-semibold text-ink shadow-card ring-1 ring-[var(--border)]'
                 : 'font-medium text-ink-secondary hover:text-ink',
             )}
           >

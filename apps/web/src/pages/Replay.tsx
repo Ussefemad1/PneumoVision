@@ -137,11 +137,11 @@ export function ReplayPage() {
   const selected = dashboard?.rows.find((r) => r.stayId === stayId);
 
   return (
-    <div className="flex flex-col gap-[22px]">
+    <div className="flex flex-col gap-5">
       <header>
-        <h1 className="text-[28px] font-bold tracking-[-0.02em] text-ink">ICU Replay</h1>
-        <p className="mt-1.5 text-ink-secondary">
-          Step a past stay forward hour by hour and watch the risk move. Demo only.
+        <h1 className="page-title">ICU Replay</h1>
+        <p className="page-subtitle">
+          Step a past stay forward hour by hour and watch the risk move.
         </p>
       </header>
 

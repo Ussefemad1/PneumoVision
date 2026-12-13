@@ -1,6 +1,7 @@
 import { percent } from '../lib/format.js';
 import { riskBand } from '../lib/risk.js';
 import { cn } from '../lib/cn.js';
+import { Icon } from './icons.jsx';
 import { Chip } from './ui.jsx';
 
 /**
@@ -18,6 +19,13 @@ export function RiskBadge({
   className?: string | undefined;
 }) {
   const band = riskBand(probability);
+  if (probability === null || probability === undefined) {
+    return (
+      <Chip className={cn('chip-neutral', className)} title="No prediction for this task yet">
+        Not scored
+      </Chip>
+    );
+  }
   return (
     <Chip className={cn(band.chipClass, 'tnum', className)}>
       <span aria-hidden="true">{band.icon}</span>
@@ -123,19 +131,17 @@ export function ModalityBadges({
   ];
 
   return (
-    <div className={cn('flex flex-wrap gap-1', className)}>
+    <div className={cn('flex flex-nowrap gap-1', className)}>
       {items.map((item) => (
         <span
           key={item.key}
           title={`${item.label}: ${item.present ? 'available' : 'not available'}`}
           className={cn(
-            'inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs font-medium',
-            item.present
-              ? 'bg-surface-3 text-ink-secondary ring-1 ring-hairline'
-              : 'text-ink-muted ring-1 ring-dashed ring-hairline',
+            'inline-flex h-6 items-center gap-1 rounded-[5px] px-1.5 text-xs font-medium',
+            item.present ? 'badge-on text-ink-secondary' : 'badge-off',
           )}
         >
-          <span aria-hidden="true">{item.present ? '✓' : '–'}</span>
+          <Icon name={item.present ? 'check' : 'minus'} size={12} strokeWidth={2.2} />
           {item.label}
         </span>
       ))}

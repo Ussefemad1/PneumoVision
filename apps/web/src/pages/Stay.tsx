@@ -68,7 +68,7 @@ export function StayPage() {
 
   if (stayQuery.isLoading) {
     return (
-      <div className="flex flex-col gap-[22px]">
+      <div className="flex flex-col gap-5">
         <Skeleton className="h-24 w-full" />
         <Skeleton className="h-64 w-full" />
       </div>
@@ -87,7 +87,7 @@ export function StayPage() {
   const stay = stayQuery.data;
 
   return (
-    <div className="flex flex-col gap-[22px]">
+    <div className="flex flex-col gap-5">
       <StayHeader stay={stay} />
 
       <nav className="flex flex-wrap gap-1 border-b border-hairline" role="tablist">
@@ -131,9 +131,7 @@ function StayHeader({ stay }: { stay: StayDetail }) {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-[26px] font-bold tracking-[-0.02em] text-ink">
-              {stay.patient.pseudoId}
-            </h1>
+            <h1 className="page-title">{stay.patient.pseudoId}</h1>
             <span className="rounded-full bg-surface-3 px-2 py-0.5 text-xs capitalize text-ink-secondary">
               {adhoc ? 'Analysis' : stay.status}
             </span>
@@ -341,7 +339,7 @@ function VitalsTab({ stayId }: { stayId: string }) {
   const window = data.slice(-48);
 
   return (
-    <div className="flex flex-col gap-[22px]">
+    <div className="flex flex-col gap-5">
       {confidence?.ehrTimesteps && (
         <Card title="Per-hour EHR confidence" actions={<ConfidenceScaleLegend />}>
           <EhrConfidenceBand values={confidence.ehrTimesteps} theta={confidence.theta} />
@@ -564,7 +562,7 @@ function NotesTab({ stayId }: { stayId: string }) {
           <Card key={note.id} bodyClassName="p-0">
             <button
               onClick={() => setOpenId(isOpen ? null : note.id)}
-              className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-softer"
+              className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-surface-hover"
               aria-expanded={isOpen}
             >
               <span className="rounded bg-surface-3 px-2 py-0.5 text-xs font-medium capitalize text-ink-secondary">
@@ -629,7 +627,7 @@ function PredictionsTab({ stayId }: { stayId: string }) {
             {data.map((prediction) => (
               <tr
                 key={prediction.id}
-                className="border-b border-hairline last:border-0 hover:bg-softer"
+                className="border-b border-hairline last:border-0 hover:bg-surface-hover"
               >
                 <td className="px-4 py-2 text-ink-secondary">
                   {shortDateTime(prediction.cutoffTime)}

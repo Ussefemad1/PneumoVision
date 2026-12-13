@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 
 import { apiErrorMessage, getData } from '../lib/api.js';
-import { percent, relativeTime } from '../lib/format.js';
+import { relativeTime } from '../lib/format.js';
 import { Icon } from '../components/icons.jsx';
 import { ModalityBadges, RiskBadge } from '../components/risk.jsx';
 import { Card, EmptyState, ErrorState, Segmented, SkeletonRows } from '../components/ui.jsx';
@@ -43,10 +43,10 @@ export function PatientsPage() {
   ];
 
   return (
-    <div className="flex flex-col gap-[22px]">
+    <div className="flex flex-col gap-5">
       <header>
-        <h1 className="text-[28px] font-bold tracking-[-0.02em] text-ink">Patients</h1>
-        <p className="mt-1.5 text-ink-secondary">
+        <h1 className="page-title">Patients</h1>
+        <p className="page-subtitle">
           {all.length} {all.length === 1 ? 'patient' : 'patients'} with an active ICU stay.
         </p>
       </header>
@@ -104,7 +104,7 @@ export function PatientsPage() {
               </thead>
               <tbody>
                 {rows.map((row) => (
-                  <tr key={row.stayId} className="border-t border-hairline hover:bg-softer">
+                  <tr key={row.stayId} className="border-t border-hairline hover:bg-surface-hover">
                     <td className="px-3.5 py-3 pl-5">
                       <Link
                         to={`/stays/${row.stayId}`}
@@ -123,7 +123,9 @@ export function PatientsPage() {
                     <td className="px-3.5 py-3">
                       <RiskBadge probability={row.mortality} />
                     </td>
-                    <td className="tnum px-3.5 py-3 text-ink">{percent(row.pneumonia)}</td>
+                    <td className="px-3.5 py-3">
+                      <RiskBadge probability={row.pneumonia} />
+                    </td>
                     <td className="px-3.5 py-3">
                       <ModalityBadges availability={row.availability} />
                     </td>

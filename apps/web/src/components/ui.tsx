@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 
 import { cn } from '../lib/cn.js';
+import { Icon, type IconName } from './icons.jsx';
 
 /** Card shell used by every panel, so radius/border/padding stay consistent. */
 export function Card({
@@ -21,12 +22,12 @@ export function Card({
   return (
     <section className={cn('card', className)}>
       {(title ?? actions) && (
-        <header className="flex items-start justify-between gap-4 border-b border-hairline px-4 py-3">
+        <header className="flex min-h-[48px] flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-hairline px-4 py-3">
           <div className="min-w-0">
-            {title && <h2 className="text-sm font-semibold text-ink">{title}</h2>}
-            {subtitle && <p className="mt-0.5 text-xs text-ink-muted">{subtitle}</p>}
+            {title && <h2 className="text-sm font-semibold leading-5 text-ink">{title}</h2>}
+            {subtitle && <p className="mt-0.5 text-xs leading-4 text-ink-muted">{subtitle}</p>}
           </div>
-          {actions && <div className="shrink-0">{actions}</div>}
+          {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
         </header>
       )}
       <div className={cn('p-4', bodyClassName)}>{children}</div>
@@ -47,18 +48,20 @@ export function Button({
     <button
       {...props}
       className={cn(
-        'inline-flex items-center justify-center gap-1.5 rounded-control font-medium transition',
+        'inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-control font-medium transition',
         'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2',
         'focus-visible:outline-accent',
         'disabled:cursor-not-allowed disabled:opacity-50',
-        size === 'sm' ? 'min-h-8 px-2.5 py-1.5 text-xs' : 'min-h-10 px-3.5 py-2 text-sm',
+        size === 'sm'
+          ? 'min-h-[30px] px-2.5 py-1 text-xs max-[599px]:min-h-11'
+          : 'min-h-9 px-3.5 py-1.5 text-sm max-[599px]:min-h-11',
         variant === 'primary' &&
-          'bg-accent text-accent-on hover:brightness-110 active:brightness-95',
+          'bg-accent text-accent-on shadow-card hover:bg-accent-hover active:translate-y-px',
         variant === 'secondary' &&
-          'border border-hairline bg-surface-1 text-ink hover:bg-surface-3',
-        variant === 'ghost' && 'text-ink-secondary hover:bg-surface-3 hover:text-ink',
+          'border border-hairline bg-surface-1 text-ink shadow-card hover:border-hairline-strong hover:bg-surface-hover',
+        variant === 'ghost' && 'text-ink-secondary hover:bg-surface-hover hover:text-ink',
         variant === 'danger' &&
-          'bg-status-critical text-white hover:brightness-110 active:brightness-95',
+          'bg-status-critical text-accent-on hover:brightness-95 active:translate-y-px',
         className,
       )}
     />
@@ -88,10 +91,13 @@ export function SkeletonRows({
 
 /**
  * Empty state. Always says *what* is missing and what would fill it — an
- * empty panel with no explanation is the most common way a demo looks broken.
+ * empty panel with no explanation looks broken.
+ *
+ * `icon` takes an icon name; older call sites pass a Unicode glyph, which maps
+ * to a neutral SVG (DESIGN.md: no pictogram characters as icons).
  */
 export function EmptyState({
-  icon = '○',
+  icon = 'inbox',
   title,
   description,
   action,
@@ -101,10 +107,12 @@ export function EmptyState({
   description?: string | undefined;
   action?: ReactNode | undefined;
 }) {
+  const name: IconName =
+    icon in ICONS_BY_GLYPH ? ICONS_BY_GLYPH[icon]! : isIconName(icon) ? icon : 'inbox';
   return (
     <div className="flex flex-col items-center justify-center gap-2 px-4 py-10 text-center">
-      <div aria-hidden="true" className="text-2xl text-ink-muted">
-        {icon}
+      <div className="mb-1 grid h-10 w-10 place-items-center rounded-full border border-hairline bg-surface-3 text-ink-muted">
+        <Icon name={name} size={18} />
       </div>
       <p className="text-sm font-medium text-ink">{title}</p>
       {description && <p className="max-w-sm text-xs text-ink-muted">{description}</p>}
@@ -122,8 +130,8 @@ export function ErrorState({
 }) {
   return (
     <div role="alert" className="flex flex-col items-center gap-2 px-4 py-10 text-center">
-      <div aria-hidden="true" className="text-2xl text-status-critical">
-        ■
+      <div className="mb-1 grid h-10 w-10 place-items-center rounded-full bg-[var(--chip-critical-bg)] text-status-ink-critical">
+        <Icon name="alert" size={18} />
       </div>
       <p className="text-sm font-medium text-ink">Could not load this</p>
       <p className="max-w-sm text-xs text-ink-muted">{message}</p>
@@ -134,6 +142,21 @@ export function ErrorState({
       )}
     </div>
   );
+}
+
+const ICONS_BY_GLYPH: Record<string, IconName> = {
+  '○': 'inbox',
+  '◷': 'history',
+  '▤': 'note',
+  '▣': 'xray',
+  '◠': 'chart',
+  '▷': 'play',
+  '✓': 'check',
+  '■': 'alert',
+};
+
+function isIconName(value: string): value is IconName {
+  return /^[a-z]+$/.test(value);
 }
 
 export function Chip({
@@ -149,7 +172,7 @@ export function Chip({
     <span
       title={title}
       className={cn(
-        'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium',
+        'inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium',
         className,
       )}
     >
@@ -162,7 +185,7 @@ export function Chip({
 export function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="min-w-0">
-      <dt className="text-xs uppercase tracking-wide text-ink-muted">{label}</dt>
+      <dt className="text-xs text-ink-muted">{label}</dt>
       <dd className="mt-0.5 truncate text-sm text-ink">{children}</dd>
     </div>
   );
@@ -183,9 +206,9 @@ export function Kpi({
   hint?: ReactNode | undefined;
 }) {
   return (
-    <div className="card flex flex-col gap-2.5 p-5">
+    <div className="card flex flex-col gap-2 p-4">
       <div className="eyebrow">{label}</div>
-      <div className="tnum text-[32px] font-bold leading-none tracking-[-0.02em] text-ink">
+      <div className="tnum text-[28px] font-semibold leading-none tracking-[-0.02em] text-ink">
         {value}
       </div>
       {hint && <div className="text-xs text-ink-secondary">{hint}</div>}
@@ -211,7 +234,10 @@ export function Segmented<T extends string>({
     <div
       role="radiogroup"
       aria-label={ariaLabel}
-      className={cn('inline-flex flex-wrap gap-1 rounded-control bg-surface-3 p-1', className)}
+      className={cn(
+        'inline-flex flex-wrap gap-0.5 rounded-control border border-hairline bg-surface-3 p-0.5',
+        className,
+      )}
     >
       {options.map((option) => (
         <button
@@ -220,9 +246,10 @@ export function Segmented<T extends string>({
           aria-checked={value === option.value}
           onClick={() => onChange(option.value)}
           className={cn(
-            'h-[34px] rounded-lg px-3.5 text-[13px] transition',
+            'h-8 rounded-[5px] px-3 text-[13px] transition max-[599px]:h-10',
+            'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent',
             value === option.value
-              ? 'bg-surface-1 font-semibold text-ink shadow-sm'
+              ? 'bg-surface-1 font-semibold text-ink shadow-card ring-1 ring-[var(--border)]'
               : 'font-medium text-ink-secondary hover:text-ink',
           )}
         >

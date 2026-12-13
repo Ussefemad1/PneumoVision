@@ -1,10 +1,10 @@
 /**
- * Brand mark and wordmark, ported from docs/design/pneumovision-demo.html.
+ * Brand mark and wordmark.
  *
  * The mark is half a lung and half a data grid: the two larger dots are the
- * "hot" pair, the one spot of emphasis. Two palettes rather than CSS variables,
- * because the mark sits on the navy sidebar and on a white card in the same
- * theme — `onDark` picks the palette, not the current theme.
+ * "hot" pair, the one spot of emphasis. `onDark` is for the mark on the solid
+ * accent tile (white strokes); otherwise it follows the theme's ink and accent
+ * through CSS variables.
  *
  * Decorative by default: every placement in the app sits next to the word
  * "PneumoVision" already, so an accessible name here would just repeat it.
@@ -36,9 +36,10 @@ export function LogoMark({
   /** Supply only where no adjacent text names the product. */
   label?: string | undefined;
 }) {
-  const ink = onDark ? '#FFFFFF' : '#2F4156';
-  const fill = onDark ? '#C8D9E6' : '#567C8D';
-  const hot = onDark ? '#9FE3F5' : '#2F4156';
+  const ink = onDark ? 'var(--on-accent)' : 'var(--text-primary)';
+  const fill = onDark ? 'var(--on-accent)' : 'var(--accent)';
+  const hot = onDark ? 'var(--on-accent)' : 'var(--text-primary)';
+  const fillOpacity = onDark ? 0.72 : 1;
 
   return (
     <svg
@@ -47,11 +48,14 @@ export function LogoMark({
       height={size}
       viewBox="0 0 64 64"
     >
-      <path d="M30 20C23 16 14 23 11.5 36C9.5 47 13 55 21 55C26.5 55 30 51.5 30 46Z" fill={fill} />
+      <path
+        d="M30 20C23 16 14 23 11.5 36C9.5 47 13 55 21 55C26.5 55 30 51.5 30 46Z"
+        style={{ fill, fillOpacity }}
+      />
       <path
         d="M32 6V20M32 20L27.5 25.5M32 20L36.5 25.5"
         fill="none"
-        stroke={ink}
+        style={{ stroke: ink }}
         strokeWidth="3.2"
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -64,7 +68,7 @@ export function LogoMark({
             cx={cx}
             cy={cy}
             r={isHot ? 2.8 : 2.3}
-            fill={isHot ? hot : fill}
+            style={{ fill: isHot ? hot : fill, fillOpacity: isHot ? 1 : fillOpacity }}
           />
         );
       })}
@@ -80,9 +84,7 @@ export function Wordmark({ tone = 'accent' }: { tone?: 'accent' | 'muted' | unde
   return (
     <>
       Pneumo
-      <span className={tone === 'accent' ? 'text-[var(--accent)]' : 'text-[var(--sidebar-muted)]'}>
-        Vision
-      </span>
+      <span className={tone === 'accent' ? 'text-accent' : 'text-ink-secondary'}>Vision</span>
     </>
   );
 }

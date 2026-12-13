@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 
 import { getData } from '../../lib/api.js';
 import { Card } from '../../components/ui.jsx';
+import { Icon } from '../../components/icons.jsx';
 
 const NOTE_LABEL: Record<string, string> = {
   radiology: 'Radiology',
@@ -39,7 +40,7 @@ export function ReceivedInputs({ prediction }: { prediction: Prediction }) {
           </span>
         ) : received?.mode === 'readers' ? (
           <span className="chip-accent inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold">
-            <span aria-hidden="true">✓</span> Trained models
+            <Icon name="check" size={12} strokeWidth={2.4} /> Trained models
           </span>
         ) : null
       }
@@ -51,9 +52,7 @@ export function ReceivedInputs({ prediction }: { prediction: Prediction }) {
       ) : (
         <div className="grid gap-4 md:grid-cols-3">
           <section aria-label="Chest X-ray received">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
-              Chest X-ray
-            </h3>
+            <h3 className="eyebrow font-semibold">Chest X-ray</h3>
             {received.cxr ? (
               <div className="mt-2 flex items-start gap-3">
                 {image && (
@@ -80,7 +79,7 @@ export function ReceivedInputs({ prediction }: { prediction: Prediction }) {
           </section>
 
           <section aria-label="EHR received">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-muted">EHR</h3>
+            <h3 className="eyebrow font-semibold">EHR</h3>
             {received.ehr ? (
               <p className="mt-2 text-xs text-ink">
                 {received.ehr.hours} of {EHR_WINDOW_HOURS} hours charted ·{' '}
@@ -95,7 +94,7 @@ export function ReceivedInputs({ prediction }: { prediction: Prediction }) {
           </section>
 
           <section aria-label="Notes received">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Notes</h3>
+            <h3 className="eyebrow font-semibold">Notes</h3>
             {received.notes.length > 0 ? (
               <ul className="mt-2 space-y-1 text-xs">
                 {received.notes.map((note, i) => (

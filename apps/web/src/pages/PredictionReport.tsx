@@ -17,10 +17,10 @@ import { cn } from '../lib/cn.js';
 import { durationMs, percent, shortDateTime } from '../lib/format.js';
 import { riskBand } from '../lib/risk.js';
 import { AlphaContributionChart } from '../components/charts.jsx';
-import { Disclaimer } from '../components/Disclaimer.jsx';
 import { ReceivedInputs } from '../features/analyze/ReceivedInputs.jsx';
 import { RiskGauge } from '../components/risk.jsx';
 import { Button, Card, Chip, ErrorState, Skeleton } from '../components/ui.jsx';
+import { Icon } from '../components/icons.jsx';
 
 const MODALITY_LABELS: Record<string, string> = {
   ehr: 'EHR (vitals)',
@@ -103,6 +103,9 @@ export function PredictionReportPage() {
   // Token confidences can be real (trained confidence heads) while the
   // high/low groups and missingness still need the fusion model.
   const realConfidence = taskModalities.some((key) => sources?.[key]?.confidence);
+  const hasFractions = taskModalities.some(
+    (key) => typeof result.confidence.fractionAbove[key] === 'number',
+  );
   // Fusion mode: the trained MedPatch model (Round 3). Its token-confidence
   // maps on this page are still simulated (decision 8, REAL_INFERENCE_PLAN).
   const fusionModel = result.fusionModel;
@@ -127,9 +130,7 @@ export function PredictionReportPage() {
             <span>/</span>
             <span className="capitalize">{data.task} prediction</span>
           </div>
-          <h1 className="mt-1 text-[28px] font-bold tracking-[-0.02em] text-ink">
-            Prediction report
-          </h1>
+          <h1 className="mt-1 page-title">Prediction report</h1>
         </div>
         <Button size="sm" onClick={() => window.print()} className="print:hidden">
           Print / save as PDF
@@ -169,7 +170,7 @@ export function PredictionReportPage() {
         <div className="min-w-[260px] flex-1">
           <div className="eyebrow">{taskLabel(data.task, data.modelVersion)}</div>
           <div className="mt-1 flex flex-wrap items-center gap-3">
-            <p className="text-[26px] font-bold tracking-[-0.02em] text-ink">
+            <p className="text-[26px] font-semibold leading-tight tracking-[-0.02em] text-ink">
               {riskBand(result.probability).label} risk
             </p>
             {/*
@@ -200,7 +201,7 @@ export function PredictionReportPage() {
         </div>
 
         {/* Everything here is already on the prediction or the stay query. */}
-        <dl className="grid shrink-0 grid-cols-[auto_auto] gap-x-5 gap-y-2 text-[13px]">
+        <dl className="grid min-w-0 max-w-full grid-cols-[auto_minmax(0,1fr)] gap-x-5 gap-y-2 text-[13px] min-[1100px]:max-w-[420px]">
           {stay && (
             <>
               <dt className="text-ink-secondary">Patient</dt>
@@ -210,7 +211,7 @@ export function PredictionReportPage() {
           <dt className="text-ink-secondary">Cut-off</dt>
           <dd className="tnum text-ink">{shortDateTime(data.cutoffTime)}</dd>
           <dt className="text-ink-secondary">Model</dt>
-          <dd className="text-ink">{data.modelVersion}</dd>
+          <dd className="break-all font-mono text-xs text-ink">{data.modelVersion}</dd>
           {data.latencyMs !== null && (
             <>
               <dt className="text-ink-secondary">Latency</dt>
@@ -304,15 +305,13 @@ export function PredictionReportPage() {
           ) : (
             <div className="grid grid-cols-2 gap-3">
               <div className="rounded-lg border border-hairline p-3">
-                <div className="text-xs uppercase tracking-wide text-ink-muted">
-                  High confidence
-                </div>
+                <div className="eyebrow">High confidence</div>
                 <div className="tnum mt-1 text-xl font-semibold text-ink">
                   {percent(result.joint.high)}
                 </div>
               </div>
               <div className="rounded-lg border border-dashed border-hairline p-3">
-                <div className="text-xs uppercase tracking-wide text-ink-muted">Low confidence</div>
+                <div className="eyebrow">Low confidence</div>
                 <div className="tnum mt-1 text-xl font-semibold text-ink-secondary">
                   {percent(result.joint.low)}
                 </div>
@@ -326,16 +325,14 @@ export function PredictionReportPage() {
            * to real outputs would read as model evidence, so they are left
            * out and the card says so.
            */}
-          {fusionModel && !realConfidence ? (
+          {fusionModel && !(realConfidence && hasFractions) ? (
             <p className="mt-4 rounded-lg border border-dashed border-hairline p-3 text-xs text-ink-secondary">
               Share of each input&apos;s tokens above the 0.75 confidence threshold: not shown,
               because this model does not report it yet.
             </p>
           ) : (
             <div className="mt-4">
-              <div className="mb-2 flex items-center justify-between text-xs uppercase tracking-wide text-ink-muted">
-                Above threshold
-              </div>
+              <div className="mb-2 flex items-center justify-between eyebrow">Above threshold</div>
               <ul className="space-y-1.5">
                 {taskModalities.map((key) => {
                   const fraction = result.confidence.fractionAbove[key];
@@ -374,7 +371,7 @@ export function PredictionReportPage() {
 
           {!fusionModel && (
             <div className="mt-4 rounded-lg bg-surface-2 p-3">
-              <div className="flex items-center justify-between text-xs uppercase tracking-wide text-ink-muted">
+              <div className="flex items-center justify-between eyebrow">
                 Missingness branch
                 {realConfidence && fusionSimulated && <SimulatedChip />}
               </div>
@@ -392,8 +389,6 @@ export function PredictionReportPage() {
       </div>
 
       <ReceivedInputs prediction={data} />
-
-      <Disclaimer />
     </div>
   );
 }
@@ -404,12 +399,13 @@ function SourceChip({ source, inFusion }: { source: ModalitySource; inFusion: bo
     return (
       <span
         title={source.model ?? undefined}
-        className="chip-accent mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold"
+        className="mt-0.5 flex flex-wrap items-center gap-x-1 text-xs text-ink-muted"
       >
-        <span aria-hidden="true">✓</span> Standalone reader (Round 1)
-        <span className="font-normal">· uncalibrated</span>
+        <Icon name="check" size={12} strokeWidth={2.4} className="text-accent-ink" />
+        <span>Standalone reader (Round 1)</span>
+        <span>· uncalibrated</span>
         {source.testAuroc !== null && (
-          <span className="tnum font-normal">· AUROC {source.testAuroc.toFixed(3)}</span>
+          <span className="tnum">· AUROC {source.testAuroc.toFixed(3)}</span>
         )}
       </span>
     );
@@ -420,7 +416,7 @@ function SourceChip({ source, inFusion }: { source: ModalitySource; inFusion: bo
         title={source.model ?? undefined}
         className="chip-accent mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold"
       >
-        <span aria-hidden="true">✓</span> Trained
+        <Icon name="check" size={12} strokeWidth={2.4} /> Trained
         <span className="tnum font-normal">
           · {source.testAuroc !== null ? `AUROC ${source.testAuroc.toFixed(3)}` : 'AUROC pending'}
         </span>
@@ -442,7 +438,7 @@ function ConfidenceTag({ level }: { level: 'calibrated' | 'uncalibrated' | null 
       }
       className="inline-flex items-center justify-center gap-1 rounded-full chip-accent px-2 py-0.5 text-xs font-semibold text-accent-ink"
     >
-      <span aria-hidden="true">✓</span>
+      <Icon name="check" size={12} strokeWidth={2.4} />
       {level === 'calibrated' ? 'Calibrated' : 'Uncalibrated'}
     </span>
   );
@@ -454,7 +450,7 @@ function FusionChip({ runId }: { runId: string }) {
       title="The trained MedPatch confidence-guided fusion (c-msma), Round 3"
       className="inline-flex items-center gap-1 rounded-full chip-accent px-2 py-0.5 text-xs font-semibold text-accent-ink"
     >
-      <span aria-hidden="true">✓</span> MedPatch fusion (Round 3, run {runId})
+      <Icon name="check" size={12} strokeWidth={2.4} /> MedPatch fusion (Round 3, run {runId})
     </span>
   );
 }
@@ -529,7 +525,7 @@ function FusionInternalsTable({ internals }: { internals: FusionInternals }) {
   ];
   return (
     <section className="mt-3">
-      <h3 className="text-xs font-semibold uppercase tracking-wide text-ink">
+      <h3 className="text-xs font-semibold text-ink">
         Inside the MedPatch fusion (late-fusion votes — not probabilities)
       </h3>
       <p className="mt-1">

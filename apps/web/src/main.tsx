@@ -1,5 +1,5 @@
 // Self-hosted Inter (variable, 100-900). Bundled rather than fetched from
-// Google Fonts so type is correct with no network — the demo may be presented
+// Google Fonts so type is correct with no network — the app may be used
 // offline. Registers the family as 'Inter Variable'.
 import '@fontsource-variable/inter';
 import { StrictMode } from 'react';

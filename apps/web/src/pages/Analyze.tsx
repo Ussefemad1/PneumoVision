@@ -21,6 +21,7 @@ import {
   usableNotes,
   type DraftNote,
 } from '../features/analyze/NotesEditor.jsx';
+import { Icon } from '../components/icons.jsx';
 
 const TASKS: { key: Task; title: string }[] = [
   { key: 'pneumonia', title: 'Pneumonia (first 48 h)' },
@@ -156,12 +157,12 @@ export function AnalyzePage() {
     document.getElementById(id)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
 
   return (
-    <div className="mx-auto flex w-full max-w-[1100px] flex-col gap-[22px]">
+    <div className="mx-auto flex w-full max-w-[1100px] flex-col gap-5">
       <div>
         <Link to="/analyze" className="text-xs text-ink-secondary hover:text-ink hover:underline">
           ← Back to analyses
         </Link>
-        <h1 className="mt-2 text-[28px] font-bold tracking-[-0.02em] text-ink">New analysis</h1>
+        <h1 className="mt-2 page-title">New analysis</h1>
       </div>
 
       {stayId && (
@@ -345,7 +346,8 @@ export function AnalyzePage() {
 function SourceBadge({ present }: { present: boolean }) {
   return present ? (
     <span className="badge-on rounded-full px-2.5">
-      <span aria-hidden="true">✓</span>Added
+      <Icon name="check" size={12} strokeWidth={2.4} />
+      Added
     </span>
   ) : (
     <span className="badge-off rounded-full px-2.5">

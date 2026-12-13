@@ -22,6 +22,7 @@ import {
   rowErrors,
   type GridRow,
 } from './ehr.js';
+import { Icon } from '../../components/icons.jsx';
 
 export type EhrTab = 'grid' | 'csv' | 'synthetic';
 
@@ -233,7 +234,7 @@ function EhrGrid({ rows, onRows }: { rows: GridRow[]; onRows: (rows: GridRow[]) 
                       aria-label={`Remove hour ${hourLabel(offset)}`}
                       onClick={() => onRows(rows.filter((r) => r.id !== row.id))}
                     >
-                      ✕
+                      <Icon name="x" size={14} />
                     </Button>
                   </td>
                 </tr>
@@ -345,7 +346,7 @@ function EhrCsv({ csv, onCsv }: { csv: CsvState | null; onCsv: (csv: CsvState | 
                         <td className="px-2 py-1">
                           {row.errors.length === 0 ? (
                             <span className="text-status-good">
-                              <span aria-hidden="true">✓</span> OK
+                              <Icon name="check" size={12} strokeWidth={2.4} /> OK
                             </span>
                           ) : (
                             <ul className="text-status-critical">
