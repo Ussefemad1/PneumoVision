@@ -67,20 +67,12 @@ describe('AnalyzePage', () => {
     expect(screen.getByTestId('note-1-type')).toHaveTextContent('Radiology');
   });
 
-  it('greys out a discharge note when switching to mortality and does not count it', () => {
+  it('offers no note type choice for pneumonia either: every note is radiology', () => {
     renderPage();
-    const index = addNote('Synthetic discharge summary.', 'discharge');
-    fireEvent.click(screen.getByRole('radio', { name: /mortality/i }));
-
-    const text = screen.getByLabelText(`Note ${index} text`);
-    expect(text).toBeDisabled();
-    expect(
-      screen.getByText(/not used for mortality/i),
-    ).toBeVisible();
-    expect(runButton()).toBeDisabled();
-
     fireEvent.click(screen.getByRole('radio', { name: /pneumonia/i }));
-    expect(screen.getByLabelText(`Note ${index} text`)).toBeEnabled();
+    addNote('Synthetic radiology note.');
+    expect(screen.queryByLabelText('Note 1 type')).toBeNull();
+    expect(screen.getByTestId('note-1-type')).toHaveTextContent('Radiology');
     expect(runButton()).toBeEnabled();
   });
 
@@ -125,7 +117,7 @@ describe('AnalyzePage', () => {
       },
     });
     renderPage();
-    addNote('Synthetic radiology note.', 'radiology');
+    addNote('Synthetic radiology note.');
     fireEvent.click(runButton());
 
     expect(await screen.findByText('report page')).toBeInTheDocument();

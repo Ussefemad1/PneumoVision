@@ -6,6 +6,7 @@ import type {
   ModalitySource,
   Prediction,
   StayDetail,
+  Task,
 } from '@pneumovision/shared';
 import { TASK_SPEC } from '@pneumovision/shared';
 import { useQuery } from '@tanstack/react-query';
@@ -35,6 +36,13 @@ const MODALITY_LABELS: Record<string, string> = {
  * on its own first (left), then the evidence pooled by confidence, then how
  * the branches were weighted, and only at the end the fused decision (right).
  */
+/** The task's name as served. Pneumonia predictions made before the switch
+ *  to the first-48-hours model (r3-fusion-002) keep their old name. */
+export function taskLabel(task: Task, modelVersion?: string | null): string {
+  if (task === 'mortality') return '48-hour mortality';
+  return modelVersion?.includes('r3-fusion-002') ? 'Pneumonia phenotype' : 'Pneumonia (first 48 h)';
+}
+
 export function PredictionReportPage() {
   const { predictionId = '' } = useParams();
 
@@ -66,9 +74,19 @@ export function PredictionReportPage() {
   }
 
   const result = data.result;
-  // Only the modalities this task's model takes: mortality never uses
-  // discharge notes (F8), so their absence is not a "reduced input".
-  const taskModalities = TASK_SPEC[data.task].modalities.map((m) => m.toLowerCase() as Modality);
+  // Only the modalities this task's model takes: neither served model uses
+  // discharge notes (F8), so their absence is not a "reduced input". An older
+  // prediction keeps the inputs its model did read (the whole-stay pneumonia
+  // phenotype model also read discharge notes).
+  const served = TASK_SPEC[data.task].modalities.map((m) => m.toLowerCase() as Modality);
+  const taskModalities: Modality[] = [
+    ...served,
+    ...(['ehr', 'cxr', 'rr', 'dn'] as const).filter(
+      (m) =>
+        !served.includes(m) &&
+        (data.inputsUsed.includes(m) || (result.sources?.[m] ?? null) !== null),
+    ),
+  ];
   const missing = taskModalities
     .filter((key) => !result.missingness.vector[key])
     .map((key) => MODALITY_LABELS[key] ?? key);
@@ -137,7 +155,7 @@ export function PredictionReportPage() {
       >
         <RiskGauge
           probability={result.probability}
-          label={data.task === 'mortality' ? '48-hour mortality' : 'Pneumonia phenotype'}
+          label={taskLabel(data.task, data.modelVersion)}
           sublabel={
             fusionKind === 'average'
               ? 'Average'
@@ -149,9 +167,7 @@ export function PredictionReportPage() {
           }
         />
         <div className="min-w-[260px] flex-1">
-          <div className="eyebrow">
-            {data.task === 'mortality' ? '48-hour mortality' : 'Pneumonia phenotype'}
-          </div>
+          <div className="eyebrow">{taskLabel(data.task, data.modelVersion)}</div>
           <div className="mt-1 flex flex-wrap items-center gap-3">
             <p className="text-[26px] font-bold tracking-[-0.02em] text-ink">
               {riskBand(result.probability).label} risk

@@ -23,7 +23,7 @@ import {
 } from '../features/analyze/NotesEditor.jsx';
 
 const TASKS: { key: Task; title: string }[] = [
-  { key: 'pneumonia', title: 'Pneumonia' },
+  { key: 'pneumonia', title: 'Pneumonia (first 48 h)' },
   { key: 'mortality', title: '48-hour mortality' },
 ];
 
@@ -260,7 +260,7 @@ export function AnalyzePage() {
 
             <Card
               title="Clinical notes"
-              subtitle="Radiology reports and discharge notes, as plain text."
+              subtitle="Radiology reports, as plain text. Discharge notes are never sent (outcome leakage)."
               actions={<SourceBadge present={sendable.length > 0} />}
             >
               <NotesEditor task={task} notes={notes} onNotes={setNotes} />

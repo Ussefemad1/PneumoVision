@@ -19,8 +19,9 @@ export const CLINICAL_ROLES: readonly Role[] = ['admin', 'clinician', 'radiologi
  *
  * `mortality`  -> medpatch task `in-hospital-mortality`, num_classes = 1,
  *                 modalities EHR-CXR-RR (discharge notes excluded upstream).
- * `pneumonia`  -> medpatch task `phenotyping`, num_classes = 25, we surface
- *                 class index 21 only. Modalities EHR-CXR-RR-DN.
+ * `pneumonia`  -> medpatch task `pneumonia-48h` (the 25 phenotyping labels
+ *                 predicted from the first 48 hours), we surface class index
+ *                 21 only. Modalities EHR-CXR-RR (no discharge notes).
  */
 export const TASKS = ['mortality', 'pneumonia'] as const;
 export type Task = (typeof TASKS)[number];
@@ -36,12 +37,12 @@ export const TASK_SPEC = {
     label: '48-hour in-hospital mortality',
   },
   pneumonia: {
-    medpatchTask: 'phenotyping',
-    fusionType: 'c-e-msma',
+    medpatchTask: 'pneumonia-48h',
+    fusionType: 'c-msma',
     numClasses: 25,
     classIndex: 21,
-    modalities: ['EHR', 'CXR', 'RR', 'DN'],
-    label: 'Pneumonia (phenotype)',
+    modalities: ['EHR', 'CXR', 'RR'],
+    label: 'Pneumonia (first 48 h)',
   },
 } as const satisfies Record<
   Task,
@@ -69,11 +70,12 @@ export type NoteType = (typeof NOTE_TYPES)[number];
 
 /**
  * F8 leakage control. Discharge notes leak the outcome, so they are never sent
- * for mortality. This is the single source of truth the API enforces against.
+ * for either task: mortality trains on EHR-CXR-RR, and so does pneumonia-48h.
+ * This is the single source of truth the API enforces against.
  */
 export const NOTE_TYPES_BY_TASK: Readonly<Record<Task, readonly NoteType[]>> = {
   mortality: ['radiology', 'progress', 'nursing'],
-  pneumonia: ['radiology', 'progress', 'nursing', 'discharge'],
+  pneumonia: ['radiology', 'progress', 'nursing'],
 };
 
 /**

@@ -27,7 +27,7 @@ class Settings(BaseSettings):
     #             DN) score their own modality; the fused score is their plain
     #             average, labelled so. Needs torch and CHECKPOINT_DIR.
     #   fusion  — the trained MedPatch fusion (Round 3, c-msma), one model
-    #             per task from FUSION_DIR/{mortality,phenotyping}/ (checkpoint
+    #             per task from FUSION_DIR/{mortality,pneumonia-48h}/ (checkpoint
     #             + run.json). The AWS default. See app/fusion.py.
     # When unset, MOCK_MODE (the original flag) decides: true means mock.
     # (The Railway comments here are historical: the deployment is AWS EC2,
@@ -45,7 +45,7 @@ class Settings(BaseSettings):
     # ── Paths ───────────────────────────────────────────────────────────────
     medpatch_root: Path = Field(default=Path("/app/medpatch"), alias="MEDPATCH_ROOT")
     checkpoint_dir: Path = Field(default=Path("/app/checkpoints"), alias="CHECKPOINT_DIR")
-    # Fusion mode: <FUSION_DIR>/mortality/ and <FUSION_DIR>/phenotyping/.
+    # Fusion mode: <FUSION_DIR>/mortality/ and <FUSION_DIR>/pneumonia-48h/.
     fusion_dir: Path = Field(default=Path("/app/checkpoints/round3"), alias="FUSION_DIR")
     normalizer_dir: Path = Field(default=Path("/app/medpatch/normalizers"), alias="NORMALIZER_DIR")
 

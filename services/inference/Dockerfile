@@ -2,7 +2,7 @@
 #
 #   INSTALL_ML=false (default): mock mode only -- FastAPI, no torch (~200 MB).
 #   INSTALL_ML=true: CPU-only torch + the serving subset of the training stack
-#     (requirements-serve.txt), with the BioBERT and timm ViT-small/16-384
+#     (requirements-serve.txt), with the BioBERT, timm ViT-small/16-384 and RAD-DINO
 #     pretrained caches baked into HF_HOME=/opt/hf and used offline. Serves
 #     INFERENCE_MODE=readers or fusion. No CUDA libraries: the target is a
 #     2-vCPU EC2 instance.

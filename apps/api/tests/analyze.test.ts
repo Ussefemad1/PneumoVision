@@ -305,8 +305,11 @@ describe('POST /analyze — modalities reach the model', () => {
       .attach('notes', Buffer.from(DISCHARGE), 'b.txt');
 
     const prediction = await predictionFor(res);
-    expect(prediction.inputsUsed).toEqual(['rr', 'dn']);
-    expect(received[0]!.notes!.map((n) => n.type).sort()).toEqual(['discharge', 'nursing']);
+    expect(prediction.inputsUsed).toEqual(['rr']);
+    expect(received[0]!.notes!.map((n) => n.type)).toEqual(['nursing']);
+    expect(res.body.data.excluded).toEqual([
+      { source: 'notes', index: 1, type: 'discharge', reason: 'outcome-leakage' },
+    ]);
   });
 
   it('EHR only (JSON rows by hour offset): the vitals are used', async () => {
@@ -349,14 +352,13 @@ describe('POST /analyze — modalities reach the model', () => {
     expect(await VitalsModel.countDocuments()).toBe(2);
   });
 
-  it('pneumonia with a discharge note sends it to the DN branch', async () => {
+  it('pneumonia (first 48 h) never takes a discharge note either', async () => {
     const res = await analyze()
       .field('task', 'pneumonia')
       .field('notesJson', JSON.stringify([{ type: 'discharge', text: DISCHARGE }]));
-
-    const prediction = await predictionFor(res);
-    expect(prediction.inputsUsed).toEqual(['dn']);
-    expect(res.body.data.excluded).toEqual([]);
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('NO_MODALITY');
+    expect(await NoteModel.countDocuments({ type: 'discharge' })).toBe(0);
   });
 });
 

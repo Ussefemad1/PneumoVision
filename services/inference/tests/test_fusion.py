@@ -71,6 +71,18 @@ def _install_offline_stubs(mp: pytest.MonkeyPatch, vocab_file: Path) -> None:
         kwargs["pretrained"] = False
         return real_create(*args, **kwargs)
 
+    from transformers import AutoModel, Dinov2Config, Dinov2Model
+
+    dino = Dinov2Config(
+        hidden_size=32, num_hidden_layers=2, num_attention_heads=2, intermediate_size=37,
+        patch_size=14, image_size=384,
+    )  # fmt: skip
+
+    def tiny_rad_dino(cls, name, *args, **kwargs):
+        assert name == "microsoft/rad-dino", name
+        return Dinov2Model(dino)
+
+    mp.setattr(AutoModel, "from_pretrained", classmethod(tiny_rad_dino))
     mp.setattr(BertModel, "from_pretrained", classmethod(tiny_bert))
     mp.setattr(BertTokenizerFast, "from_pretrained", classmethod(tiny_tokenizer))
     mp.setattr(timm, "create_model", create_model)
@@ -137,7 +149,7 @@ def _request(task: str, *, ehr=True, rr=True, dn=True, hours: int = 48):
             NoteInput(id="r1", type="radiology", text="synthetic right lower lobe consolidation"),
             NoteInput(id="r2", type="radiology", text="synthetic clear lungs"),
         ]
-    if dn and task == "pneumonia":
+    if dn and task != "mortality":
         notes.append(NoteInput(id="d1", type="discharge", text="pneumonia treated with antibiotics"))
     return PredictRequest(task=task, seed="s", ehr=_ehr(hours) if ehr else None, notes=notes)
 
@@ -152,13 +164,15 @@ def test_clean_argv_drops_parents_resume_and_save_dir():
     assert not any(t.startswith("--load_") or t in ("--resume", "--save_dir") for t in cleaned)
     assert not any(t.startswith("/content/drive/r") for t in cleaned)
     assert cleaned[cleaned.index("--epochs") + 1] == "100"
-    assert cleaned[cleaned.index("--modalities") + 1] == "EHR-CXR-RR-DN"
+    assert cleaned[cleaned.index("--modalities") + 1] == "EHR-CXR-RR"
+    assert cleaned[cleaned.index("--task") + 1] == "pneumonia-48h"
 
 
 def test_both_tasks_load_with_the_recorded_head(loaded):
     m, p = loaded.by_task["mortality"], loaded.by_task["pneumonia"]
     assert (m.run_id, m.head, m.modalities, m.output_index) == ("r3-fusion-901", "late", ["EHR", "CXR", "RR"], 0)
-    assert (p.run_id, p.head, p.modalities, p.output_index) == ("r3-fusion-902", "late", ["EHR", "CXR", "RR", "DN"], 21)
+    assert (p.run_id, p.head, p.modalities, p.output_index) == ("r3-fusion-902", "late", ["EHR", "CXR", "RR"], 21)
+    assert (p.args.task, p.args.cxr_encoder, p.args.text_lora_rank) == ("pneumonia-48h", "rad-dino", 8)
     assert m.bert_model_name == BERT and m.theta == 0.75
     assert loaded.version.startswith("medpatch-r3:r3-fusion-901@")
 
@@ -188,13 +202,15 @@ def test_every_head_matches_the_medpatch_forward(fake_runs, loaded, task, with_c
                        config_path=str(MEDPATCH / "ehr_utils/resources/discretizer_config.json"))  # fmt: skip
     data, header = disc.transform(np.array(ehr_rows(req.ehr, disc, 48)), end=48.0)
     norm = Normalizer(fields=[i for i, h in enumerate(header.split(",")) if "->" not in h])
-    norm.load_params(str(MEDPATCH / "normalizers/ph_ts1.0.input_str_previous.start_time_zero.normalizer"))
+    # Mortality's fake run names no --normalizer_state (fusion_main's
+    # phenotyping default); pneumonia-48h's names the ihm file, as the real run.
+    norm_file = "ihm_ts1.0" if task == "pneumonia" else "ph_ts1.0"
+    norm.load_params(str(MEDPATCH / f"normalizers/{norm_file}.input_str_previous.start_time_zero.normalizer"))
     x, seq = pad_zeros([norm.transform(data)], args=args)
-    if task == "pneumonia":
-        assert x.shape[1] == 2646  # padded as in training
+    assert x.shape[1] == 48  # both tasks read the first 48 h, unpadded
     img = (get_transforms(args)[1](cxr_image(image))[None] if with_cxr else torch.zeros(1, 3, 384, 384))
     rr = ["synthetic right lower lobe consolidation synthetic clear lungs"]
-    dn = ["pneumonia treated with antibiotics"] if task == "pneumonia" else None
+    dn = None  # neither task reads discharge notes; the request's one is ignored
     with torch.inference_mode():
         out = model(torch.from_numpy(x).float(), seq, img, [with_cxr], rr, dn)
 
@@ -220,16 +236,13 @@ def test_every_missing_modality_combination_returns_a_result(loaded, task):
     from app.fusion import build_fusion_result
 
     fm = loaded.by_task[task]
-    texts = ["rr", "dn"] if task == "pneumonia" else ["rr"]
-    for ehr, cxr, *notes in itertools.product([True, False], repeat=2 + len(texts)):
-        flags = dict(zip(texts, notes, strict=True))
-        req = _request(task, ehr=ehr, rr=flags["rr"], dn=flags.get("dn", False))
+    for ehr, cxr, rr in itertools.product([True, False], repeat=3):
+        req = _request(task, ehr=ehr, rr=rr, dn=False)
         image = _png() if cxr else None
         score = loaded.score(req, image)
         assert score.present["cxr"] is cxr
-        assert score.present["rr"] is flags["rr"]
-        if task == "pneumonia":
-            assert score.present["dn"] is flags["dn"]
+        assert score.present["rr"] is rr
+        assert not score.present.get("dn", False)
         decoded = DecodedCxr(data=image, sha256="0" * 64, width=600, height=700) if cxr else None
         result = build_fusion_result(req, decoded, fm, score)
         assert 0.0 <= result.probability <= 1.0
@@ -248,9 +261,18 @@ def test_every_missing_modality_combination_returns_a_result(loaded, task):
         assert result.fusion_model is not None and result.fusion_model.calibrated is False
 
 
-def test_pneumonia_reads_the_whole_stay_it_is_sent(loaded):
-    score = loaded.score(_request("pneumonia", hours=72), None)
-    assert any("sent 72 h" in n and "2646" in n for n in score.notes)
+def test_pneumonia_reads_the_first_48_hours_like_mortality(loaded):
+    fm = loaded.by_task["pneumonia"]
+    x, seq, notes = fm.ehr_tensor(_ehr(72))
+    assert tuple(x.shape[:2]) == (1, 48) and list(seq) == [48]
+    assert not any("whole ICU stay" in n for n in notes)
+
+
+def test_pneumonia_ignores_a_discharge_note_and_says_so(loaded):
+    with_dn = loaded.score(_request("pneumonia", dn=True), None)
+    without = loaded.score(_request("pneumonia", dn=False), None)
+    assert with_dn.probability == pytest.approx(without.probability, abs=1e-7)
+    assert any("Discharge notes were not used" in n for n in with_dn.notes)
 
 
 # ── refusals ─────────────────────────────────────────────────────────────────
@@ -361,7 +383,7 @@ def test_service_reports_the_loaded_fusion_models(fusion_client):
     info = fusion_client.get("/v1/model-info").json()
     assert info["textModel"] == BERT
     assert info["fusion"]["mortality"]["runId"] == "r3-fusion-901"
-    assert info["fusion"]["pneumonia"]["modalities"] == ["EHR", "CXR", "RR", "DN"]
+    assert info["fusion"]["pneumonia"]["modalities"] == ["EHR", "CXR", "RR"]
     assert info["fusion"]["pneumonia"]["head"] == "late"
     assert len(info["fusion"]["pneumonia"]["sha256"]) == 12
 
@@ -427,7 +449,7 @@ def test_by_source_equals_readers_mode(loaded, readers_mode, task, with_cxr):
     expected = {m: s.probability for m, s in readers.items()}
     assert set(fusion.standalone) == set(expected)
     assert ("cxr" in expected) is with_cxr
-    assert "dn" not in fusion.standalone or task == "pneumonia"
+    assert "dn" not in fusion.standalone
     for m, p in expected.items():
         assert abs(fusion.standalone[m] - p) <= 1e-5, m
 
@@ -463,7 +485,7 @@ def test_result_labels_standalone_readers_and_internals(loaded):
     assert "standalone Round 1 reader" in (result.sources.rr.model or "")
     info = result.fusion_model
     assert info.standalone == "installed"
-    assert set(info.internals.votes) == {"ehr", "rr", "dn"}
+    assert set(info.internals.votes) == {"ehr", "rr"}
     assert info.internals.high.logit == pytest.approx(score.head_logits["high"])
     assert 0.0 <= info.internals.missingness.probability <= 1.0
 
@@ -471,7 +493,7 @@ def test_result_labels_standalone_readers_and_internals(loaded):
 def _fusion_copy(fake_runs, tmp_path, heads: bool) -> Path:
     root = fake_runs[0]
     out = tmp_path / "round3"
-    for folder in ("mortality", "phenotyping"):
+    for folder in FOLDER.values():
         shutil.copytree(root / folder, out / folder)
     if heads:
         for name in ("reader_heads.pt", "reader_heads.json"):
@@ -557,7 +579,7 @@ def test_service_model_info_reports_the_standalone_readers(fusion_client):
 
 # ── the real Round 3 checkpoints, when present ───────────────────────────────
 
-have_real = all((REAL_FUSION_DIR / f / "run.json").is_file() for f in ("mortality", "phenotyping"))
+have_real = all((REAL_FUSION_DIR / f / "run.json").is_file() for f in FOLDER.values())
 
 
 @pytest.mark.skipif(not have_real, reason=f"needs the Round 3 checkpoints under {REAL_FUSION_DIR}")
@@ -567,7 +589,9 @@ def test_the_real_round3_checkpoints_load_and_score():
     models = load_fusion(REAL_FUSION_DIR, MEDPATCH, "cpu", 0.75)
     assert models.by_task["mortality"].run_id == "r3-fusion-001"
     assert models.by_task["mortality"].modalities == ["EHR", "CXR", "RR"]
-    assert models.by_task["pneumonia"].modalities == ["EHR", "CXR", "RR", "DN"]
+    assert models.by_task["pneumonia"].run_id == "r3-fusion-001"
+    assert models.by_task["pneumonia"].args.task == "pneumonia-48h"
+    assert models.by_task["pneumonia"].modalities == ["EHR", "CXR", "RR"]
     for task in ("mortality", "pneumonia"):
         timings = []
         for _ in range(5):
@@ -578,7 +602,7 @@ def test_the_real_round3_checkpoints_load_and_score():
         timings.sort()
         print(f"\n{task}: p50 {timings[2]:.2f}s max {timings[-1]:.2f}s")
     long_note = copy.deepcopy(_request("pneumonia"))
-    long_note.notes[-1].text = " ".join(WORDS * 400)  # ~6,000 tokens: 12 chunks
+    long_note.notes[0].text = " ".join(WORDS * 400)  # ~6,000 tokens: 12 chunks
     models.score(long_note, _png())
 
 
@@ -586,16 +610,16 @@ def test_the_real_round3_checkpoints_load_and_score():
 
 DEMO = REPO / "docs" / "demo-examples"
 #: The readers-mode table in docs/demo-examples/README.md (percent, 1 decimal).
+#: Mortality only: the pneumonia rows were measured on the whole-stay
+#: phenotyping readers, which the pneumonia-48h model replaced; their new
+#: values are printed by this test (re-measure, then pin them here).
 DEMO_EXPECTED = {
-    ("pneumonia", "pneumonia_sick"): {"ehr": 30.7, "rr": 72.0, "dn": 99.9},
-    ("pneumonia", "pneumonia_control"): {"ehr": 7.0, "rr": 0.5, "dn": 0.2},
     ("mortality", "mortality_high_risk"): {"ehr": 89.9, "rr": 68.2},
     ("mortality", "mortality_low_risk"): {"ehr": 4.9, "rr": 3.2},
 }
+DEMO_PRINT_ONLY = [("pneumonia", "pneumonia_sick"), ("pneumonia", "pneumonia_control")]
 DEMO_CXR = {  # (task, image) -> standalone CXR reader, percent
-    ("pneumonia", "cxr_pneumonia_covid_ap.jpg"): 42.7,
     ("mortality", "cxr_pneumonia_covid_ap.jpg"): 23.1,
-    ("pneumonia", "cxr_pneumonia_lobar.jpg"): 16.5,
     ("mortality", "cxr_pneumonia_lobar.jpg"): 2.9,
 }
 have_real_heads = have_real and (REAL_FUSION_DIR / "reader_heads.pt").is_file()
@@ -624,8 +648,6 @@ def demo_request(task: str, name: str):
             except ValueError:
                 grid[47 + hour][i] = cell
     notes = [NoteInput(id="r", type="radiology", text=(DEMO / f"{name}_radiology.txt").read_text(encoding="utf-8"))]
-    if task == "pneumonia":
-        notes.append(NoteInput(id="d", type="discharge", text=(DEMO / f"{name}_discharge.txt").read_text(encoding="utf-8")))
     return PredictRequest(task=task, seed="demo", ehr=EhrInput(variables=variables, values=grid), notes=notes)
 
 
@@ -640,6 +662,10 @@ def test_demo_patients_match_the_readers_mode_table():
         print(f"\n{name}: by source {got}; fusion late {100 * score.probability:.1f}%")
         for m, value in expected.items():
             assert abs(got[m] - value) <= 0.1, (name, m, got[m], value)
+    for task, name in DEMO_PRINT_ONLY:
+        score = models.score(demo_request(task, name), None)
+        got = {m: round(100 * p, 1) for m, p in score.standalone.items()}
+        print(f"\n{name} (pneumonia-48h, not pinned): by source {got}; fusion late {100 * score.probability:.1f}%")
     for (task, image), value in DEMO_CXR.items():
         req = demo_request(task, "pneumonia_sick" if task == "pneumonia" else "mortality_high_risk")
         got = round(100 * models.score(req, (DEMO / image).read_bytes()).standalone["cxr"], 1)

@@ -1,9 +1,4 @@
-import {
-  ANALYZE_LIMITS,
-  NOTE_TYPES_BY_TASK,
-  type NoteType,
-  type Task,
-} from '@pneumovision/shared';
+import { ANALYZE_LIMITS, NOTE_TYPES_BY_TASK, type NoteType, type Task } from '@pneumovision/shared';
 
 import { cn } from '../../lib/cn.js';
 import { readText } from '../../lib/files.js';
@@ -35,10 +30,10 @@ export const usableNotes = (task: Task, notes: DraftNote[]) =>
 export const noteTooLong = (note: DraftNote) =>
   new Blob([note.text]).size > ANALYZE_LIMITS.noteFileBytes;
 
-// The trained text readers read radiology reports and discharge notes only,
-// and mortality never takes discharge notes, so it offers no choice at all.
+// Both served models read radiology reports only (EHR-CXR-RR): discharge
+// notes describe the outcome and are never sent (F8), so there is no choice.
 const NOTE_CHOICES: Record<Task, NoteType[]> = {
-  pneumonia: ['radiology', 'discharge'],
+  pneumonia: ['radiology'],
   mortality: ['radiology'],
 };
 
@@ -135,7 +130,7 @@ export function NotesEditor({
             {excluded && (
               <p className="mt-2 flex items-center gap-1 text-xs font-medium text-ink-secondary">
                 <span aria-hidden="true">⊘</span>
-                Not used for mortality
+                Not used: discharge notes are never sent to the models
               </p>
             )}
 

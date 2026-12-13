@@ -198,7 +198,7 @@ function AnalysisRow({
           })}
           {analysis.excludedCount > 0 && (
             <span
-              title="Discharge notes are never sent for mortality (outcome leakage)"
+              title="Discharge notes are never sent to the models (outcome leakage)"
               className="badge-off"
             >
               <span aria-hidden="true">⊘</span>

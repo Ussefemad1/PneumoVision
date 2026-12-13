@@ -102,10 +102,10 @@ def rss_mb() -> float | None:
 def _load_models(app: FastAPI, settings: Settings) -> None:
     """Load the configured real mode's models into app.state, or raise."""
     # Imported here so mock mode never needs torch installed.
-    from .offline import BERT_MODEL, CXR_TIMM_MODEL, check_caches  # noqa: PLC0415
+    from .offline import BERT_MODEL, CXR_HF_MODELS, CXR_TIMM_MODEL, check_caches  # noqa: PLC0415
 
     configure_torch(settings.torch_num_threads)
-    check_caches([BERT_MODEL], [CXR_TIMM_MODEL])
+    check_caches([BERT_MODEL], [CXR_TIMM_MODEL], CXR_HF_MODELS)
     if settings.mode == "fusion":
         from .fusion import load_fusion  # noqa: PLC0415
 

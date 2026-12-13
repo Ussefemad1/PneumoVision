@@ -15,7 +15,7 @@ import { clearCollections, startMemoryMongo, stopMemoryMongo } from './helpers/m
  *
  * Two rules, both enforced in `predictionInputs.ts`:
  *   1. nothing timestamped at or after the cutoff may be sent;
- *   2. discharge notes are never sent for a mortality prediction.
+ *   2. discharge notes are never sent for either task.
  *
  * These are the tests that would catch a regression silently inflating the
  * model's apparent performance, so they check the actual gathered payload
@@ -142,7 +142,7 @@ describe('rule 1 — nothing at or after the cutoff', () => {
   });
 });
 
-describe('rule 2 — discharge notes never reach a mortality prediction', () => {
+describe('rule 2 — discharge notes never reach a prediction', () => {
   it('drops the discharge note for mortality even though it precedes the cutoff', async () => {
     await seedTimeline();
     const inputs = await gatherInputs(stayId, 'mortality', at(29));
@@ -154,17 +154,18 @@ describe('rule 2 — discharge notes never reach a mortality prediction', () => 
     expect(inputs.used).not.toContain('dn');
   });
 
-  it('allows the discharge note for the pneumonia phenotype task', async () => {
+  it('drops the discharge note for pneumonia (first 48 h, EHR-CXR-RR) too', async () => {
     await seedTimeline();
     const inputs = await gatherInputs(stayId, 'pneumonia', at(29));
 
-    expect(inputs.notes.some((n) => n.type === 'discharge')).toBe(true);
-    expect(inputs.used).toContain('dn');
+    expect(inputs.notes.some((n) => n.type === 'discharge')).toBe(false);
+    expect(inputs.notes.map((n) => n.type).sort()).toEqual(['progress', 'radiology']);
+    expect(inputs.used).not.toContain('dn');
   });
 
   it('declares the permitted note types per task', () => {
     expect(allowedNoteTypes('mortality')).not.toContain('discharge');
-    expect(allowedNoteTypes('pneumonia')).toContain('discharge');
+    expect(allowedNoteTypes('pneumonia')).not.toContain('discharge');
   });
 
   it('routes discharge notes to the DN branch and everything else to RR', () => {
@@ -233,7 +234,7 @@ describe('used modalities', () => {
     expect(inputs.cxr).toBeNull();
   });
 
-  it('lists dn only when a discharge note was actually sent', async () => {
+  it('never lists dn, even with a discharge note on record', async () => {
     await NoteModel.create({
       stayId,
       type: 'discharge',
@@ -242,7 +243,8 @@ describe('used modalities', () => {
       tokenCount: 5,
     });
 
-    expect((await gatherInputs(stayId, 'pneumonia', at(10))).used).toContain('dn');
+    // No served model reads discharge notes, so neither task lists dn.
+    expect((await gatherInputs(stayId, 'pneumonia', at(10))).used).not.toContain('dn');
     expect((await gatherInputs(stayId, 'mortality', at(10))).used).not.toContain('dn');
   });
 });

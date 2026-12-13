@@ -1,7 +1,7 @@
 """tools/pv/extract_reader_heads.py on fake Round 1 readers (synthetic, random weights).
 
 The fake readers share one tiny encoder set and are written in the readers
-layout; the tool must find all seven, write reader_heads.pt + .json, record
+layout; the tool must find all six, write reader_heads.pt + .json, record
 each source's sha256, and refuse a folder with a reader missing.
 """
 
@@ -15,7 +15,7 @@ torch = pytest.importorskip("torch")
 
 
 def _fake_reader_dir(tmp_path):
-    """Seven state_dicts named and shaped like the readers', minus the encoders' bulk."""
+    """Six state_dicts named and shaped like the readers', minus the encoders' bulk."""
     import sys
     from pathlib import Path
 
@@ -49,10 +49,13 @@ def test_extract_writes_heads_with_provenance(tmp_path):
     from app import reader_heads
 
     payload = reader_heads.load(out)
-    entry = payload["readers"]["dn-pneumonia"]
+    assert "dn-pneumonia" not in payload["readers"]
+    entry = payload["readers"]["rr-pneumonia"]
     assert set(entry["head"]) == {"classifier.fc.weight", "classifier.fc.bias"}
-    assert entry["output_index"] == 21 and entry["modality"] == "dn"
+    assert entry["output_index"] == 21 and entry["modality"] == "rr"
+    assert "pneumonia-48h" in entry["args"] and "--text_lora_rank" in entry["args"]
     assert list(entry["encoder_digests"]) == ["text_model.bert.layer.weight"]
+    assert payload["readers"]["ehr-pneumonia"]["normalizer"].startswith("ihm_")
     assert payload["readers"]["ehr-mortality"]["normalizer"].startswith("ihm_")
 
 
