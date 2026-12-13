@@ -3,6 +3,7 @@ import { Router } from 'express';
 import { Types } from 'mongoose';
 
 import { AlertModel, PatientModel, StayModel } from '../../db/models.js';
+import { canSeeStay, ownedStayIds } from '../../lib/access.js';
 import { asyncHandler, objectIdParam, ok } from '../../lib/http.js';
 import { serializeAlert } from '../../lib/serialize.js';
 import { requireRole } from '../../middleware/auth.js';
@@ -25,11 +26,16 @@ export function alertRoutes(bus: RealtimeBus): Router {
     clinical,
     asyncHandler(async (req, res) => {
       const filter = alertsQuery.parse(req.query);
+      // Only alerts on stays assigned to this doctor.
+      const mine = await ownedStayIds(req.user!);
+      const stayFilter = filter.stayId
+        ? { $in: mine.filter((id) => String(id) === filter.stayId) }
+        : { $in: mine };
 
       const alerts = await AlertModel.find({
         ...(filter.status ? { status: filter.status } : {}),
         ...(filter.severity ? { severity: filter.severity } : {}),
-        ...(filter.stayId ? { stayId: new Types.ObjectId(filter.stayId) } : {}),
+        stayId: stayFilter,
       })
         .sort({ createdAt: -1 })
         .limit(200)
@@ -82,7 +88,9 @@ export function alertRoutes(bus: RealtimeBus): Router {
     clinical,
     asyncHandler(async (req, res) => {
       const alert = await AlertModel.findById(objectIdParam(req, 'alertId'));
-      if (!alert) throw ApiError.notFound('Alert');
+      if (!alert || !(await canSeeStay(req.user!.id, String(alert.stayId)))) {
+        throw ApiError.notFound('Alert');
+      }
 
       if (alert.status === 'open') {
         alert.status = 'acknowledged';
@@ -101,7 +109,9 @@ export function alertRoutes(bus: RealtimeBus): Router {
     clinical,
     asyncHandler(async (req, res) => {
       const alert = await AlertModel.findById(objectIdParam(req, 'alertId'));
-      if (!alert) throw ApiError.notFound('Alert');
+      if (!alert || !(await canSeeStay(req.user!.id, String(alert.stayId)))) {
+        throw ApiError.notFound('Alert');
+      }
 
       if (alert.status !== 'resolved') {
         alert.status = 'resolved';

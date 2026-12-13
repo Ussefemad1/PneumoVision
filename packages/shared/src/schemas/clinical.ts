@@ -228,3 +228,19 @@ export const alertsQuery = z.object({
   stayId: objectId.optional(),
 });
 export type AlertsQuery = z.infer<typeof alertsQuery>;
+
+// ── Patient assignment (admin only) ─────────────────────────────────────────
+
+/** A ward stay and the doctor it is assigned to. Pseudonymous: no clinical data. */
+export const stayAssignment = z.object({
+  stayId: objectId,
+  pseudoId,
+  ward: z.string(),
+  bedLabel: z.string(),
+  status: z.enum(STAY_STATUSES),
+  doctor: z.object({ id: objectId, name: z.string() }).nullable(),
+});
+export type StayAssignment = z.infer<typeof stayAssignment>;
+
+export const assignStayRequest = z.object({ doctorId: objectId.nullable() }).strict();
+export type AssignStayRequest = z.infer<typeof assignStayRequest>;

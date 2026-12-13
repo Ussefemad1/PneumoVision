@@ -382,6 +382,9 @@ export async function seedDemoData(env: Env, logger: Logger): Promise<SeedResult
       admittedAt,
       status: 'active',
       availability: { ehr: true, cxr: plan.hasCxr, notes: plan.hasNotes },
+      // The seeded doctor's patients; null when only an admin is seeded (the
+      // admin assigns them once doctors exist).
+      doctorId: clinician.role === 'doctor' ? clinician._id : null,
     });
     counts.stays++;
 

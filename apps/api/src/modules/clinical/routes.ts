@@ -15,6 +15,7 @@ import {
   VitalsModel,
 } from '../../db/models.js';
 import { asyncHandler, objectIdParam, ok } from '../../lib/http.js';
+import { ownedStay, stayScope } from '../../lib/access.js';
 import { resolveImagePath } from '../../lib/imageStore.js';
 import {
   serializeImage,
@@ -45,10 +46,15 @@ export function clinicalRoutes(env: Env, imageUrlFor: (id: string) => string): R
       const { page, limit } = paginationQuery.parse(req.query);
       const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
 
+      // Only patients with a stay assigned to this doctor.
+      const mine = await StayModel.find(stayScope(req.user!)).select('patientId').lean();
       // Anchored, escaped prefix match — never a user-built regex.
-      const filter = search
-        ? { pseudoId: new RegExp(`^${search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'i') }
-        : {};
+      const filter = {
+        _id: { $in: mine.map((s) => s.patientId) },
+        ...(search
+          ? { pseudoId: new RegExp(`^${search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'i') }
+          : {}),
+      };
 
       const [docs, total] = await Promise.all([
         PatientModel.find(filter)
@@ -74,8 +80,7 @@ export function clinicalRoutes(env: Env, imageUrlFor: (id: string) => string): R
     clinical,
     asyncHandler(async (req, res) => {
       const stayId = objectIdParam(req, 'stayId');
-      const stay = await StayModel.findById(stayId).lean();
-      if (!stay) throw ApiError.notFound('Stay');
+      const stay = await ownedStay(req.user!, stayId);
 
       const patient = await PatientModel.findById(stay.patientId).lean();
       if (!patient) throw ApiError.notFound('Patient');
@@ -108,6 +113,7 @@ export function clinicalRoutes(env: Env, imageUrlFor: (id: string) => string): R
     clinical,
     asyncHandler(async (req, res) => {
       const stayId = objectIdParam(req, 'stayId');
+      await ownedStay(req.user!, stayId);
       const { from, to } = vitalsQuery.parse(req.query);
 
       const range: Record<string, Date> = {};
@@ -131,6 +137,7 @@ export function clinicalRoutes(env: Env, imageUrlFor: (id: string) => string): R
     clinical,
     asyncHandler(async (req, res) => {
       const stayId = objectIdParam(req, 'stayId');
+      await ownedStay(req.user!, stayId);
       const docs = await ImageModel.find({ stayId }).sort({ takenAt: -1 }).lean();
       ok(
         res,
@@ -154,6 +161,7 @@ export function clinicalRoutes(env: Env, imageUrlFor: (id: string) => string): R
       const imageId = objectIdParam(req, 'imageId');
       const image = await ImageModel.findById(imageId).lean();
       if (!image) throw ApiError.notFound('Image');
+      await ownedStay(req.user!, image.stayId);
 
       let resolved: string;
       try {
@@ -181,6 +189,7 @@ export function clinicalRoutes(env: Env, imageUrlFor: (id: string) => string): R
     clinical,
     asyncHandler(async (req, res) => {
       const stayId = objectIdParam(req, 'stayId');
+      await ownedStay(req.user!, stayId);
       const docs = await NoteModel.find({ stayId }).sort({ authoredAt: -1 }).lean();
       ok(res, docs.map(serializeNote));
     }),

@@ -2,7 +2,8 @@ import { CLINICAL_ROLES, createPredictionRequest, predictionsQuery } from '@pneu
 import { Router } from 'express';
 import { Types } from 'mongoose';
 
-import { ImageModel, NoteModel, PredictionModel, StayModel } from '../../db/models.js';
+import { ImageModel, NoteModel, PredictionModel } from '../../db/models.js';
+import { canSeeStay, ownedStay } from '../../lib/access.js';
 import { asyncHandler, objectIdParam, ok } from '../../lib/http.js';
 import { serializePrediction } from '../../lib/serialize.js';
 import { requireRole } from '../../middleware/auth.js';
@@ -30,8 +31,7 @@ export function predictionRoutes(service: PredictionService): Router {
       const stayId = objectIdParam(req, 'stayId');
       const body = createPredictionRequest.parse(req.body ?? {});
 
-      const stay = await StayModel.findById(stayId).lean();
-      if (!stay) throw ApiError.notFound('Stay');
+      await ownedStay(req.user!, stayId);
 
       const cutoffTime = body.cutoffTime ? new Date(body.cutoffTime) : new Date();
       if (Number.isNaN(cutoffTime.getTime())) {
@@ -57,6 +57,7 @@ export function predictionRoutes(service: PredictionService): Router {
     clinical,
     asyncHandler(async (req, res) => {
       const stayId = objectIdParam(req, 'stayId');
+      await ownedStay(req.user!, stayId);
       const { task } = predictionsQuery.parse(req.query);
 
       const docs = await PredictionModel.find({ stayId, ...(task ? { task } : {}) })
@@ -75,6 +76,9 @@ export function predictionRoutes(service: PredictionService): Router {
       const predictionId = objectIdParam(req, 'predictionId');
       const doc = await PredictionModel.findById(predictionId).lean();
       if (!doc) throw ApiError.notFound('Prediction');
+      if (!(await canSeeStay(req.user!.id, String(doc.stayId)))) {
+        throw ApiError.notFound('Prediction');
+      }
       ok(res, serializePrediction(doc));
     }),
   );
@@ -88,6 +92,7 @@ export function predictionRoutes(service: PredictionService): Router {
     clinical,
     asyncHandler(async (req, res) => {
       const stayId = objectIdParam(req, 'stayId');
+      await ownedStay(req.user!, stayId);
       const task = predictionsQuery.parse(req.query).task ?? 'mortality';
 
       const [predictions, images, notes] = await Promise.all([

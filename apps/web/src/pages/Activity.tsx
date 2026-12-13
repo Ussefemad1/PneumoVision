@@ -15,6 +15,7 @@ const ACTION_LABEL: Record<ActivityAction, { label: string; chip: string }> = {
   'user.create': { label: 'User added', chip: 'chip-accent' },
   'user.update': { label: 'User changed', chip: 'chip-accent' },
   'user.reset_password': { label: 'Password reset', chip: 'chip-accent' },
+  'patient.assign': { label: 'Patient assigned', chip: 'chip-accent' },
   'analysis.run': { label: 'Analysis', chip: 'chip-low' },
   'prediction.run': { label: 'Prediction', chip: 'chip-low' },
 };
