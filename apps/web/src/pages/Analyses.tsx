@@ -1,9 +1,4 @@
-import {
-  TASK_SPEC,
-  type AnalysisSort,
-  type AnalysisSummary,
-  type PaginationMeta,
-} from '@pneumovision/shared';
+import { type AnalysisSort, type AnalysisSummary, type PaginationMeta } from '@pneumovision/shared';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
 
@@ -46,11 +41,9 @@ function dayBound(day: string, end: boolean): string | undefined {
   return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
 }
 
-const MODALITY_LABELS = { EHR: 'Vitals', CXR: 'X-ray', RR: 'Notes', DN: 'Discharge' } as const;
-
 /** A Link styled as the primary button — Button renders a <button>. */
 const NEW_ANALYSIS_CLASS =
-  'inline-flex h-11 items-center gap-2 rounded-control bg-accent px-4 text-sm font-semibold text-accent-on transition hover:brightness-110';
+  'press inline-flex h-11 items-center gap-2 rounded-control bg-accent px-4 text-sm font-semibold text-accent-on transition hover:brightness-110';
 
 /**
  * The Analyze tab's landing page: the current user's past runs, with the form
@@ -135,7 +128,7 @@ export function AnalysesPage() {
     <div className="flex flex-col gap-[22px]">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-[28px] font-bold tracking-[-0.02em] text-ink">Analyses</h1>
+          <h1 className="page-title text-ink">Analyses</h1>
           <p className="mt-1.5 text-ink-secondary">
             {isAdmin
               ? 'Every analysis run by the doctors. Read-only.'
@@ -300,7 +293,7 @@ export function AnalysesPage() {
           </span>
           <div className="flex gap-2">
             <Button size="sm" variant="ghost" disabled={page <= 1} onClick={() => goTo(page - 1)}>
-              ← Previous
+              Previous
             </Button>
             <Button
               size="sm"
@@ -308,7 +301,7 @@ export function AnalysesPage() {
               disabled={page >= meta.totalPages}
               onClick={() => goTo(page + 1)}
             >
-              Next →
+              Next
             </Button>
           </div>
         </nav>
@@ -357,14 +350,9 @@ function AnalysisCard({
         )}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap gap-1">
-          {TASK_SPEC[analysis.task].modalities.map((m) => (
-            <span key={m} className={used.has(m) ? 'badge-on' : 'badge-off'}>
-              <span aria-hidden="true">{used.has(m) ? '✓' : '✕'}</span>
-              {MODALITY_LABELS[m]}
-            </span>
-          ))}
-        </div>
+        <ModalityBadges
+          availability={{ ehr: used.has('EHR'), cxr: used.has('CXR'), notes: used.has('RR') }}
+        />
         {!readOnly && analysis.status === 'done' && (
           <Link
             to={`/predictions/${analysis.predictionId}`}
@@ -430,9 +418,8 @@ function AnalysisRow({
           {analysis.excludedCount > 0 && (
             <span
               title="Discharge notes are never sent to the models (outcome leakage)"
-              className="badge-off"
+              className="text-xs text-ink-muted"
             >
-              <span aria-hidden="true">⊘</span>
               {analysis.excludedCount} excluded
             </span>
           )}

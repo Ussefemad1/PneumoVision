@@ -39,24 +39,24 @@ export function DashboardPage() {
 
   return (
     <div className="flex flex-col gap-[22px]">
-      <header className="overview-head">
-        <h1 className="text-[28px] font-bold tracking-[-0.02em] text-ink">Dashboard</h1>
-        <p className="mt-1.5 text-ink-secondary">
+      <header className="film-band">
+        <h1 className="page-title">Dashboard</h1>
+        <p className="mt-1.5">
           Every active stay, highest risk first. Scores refresh automatically.
         </p>
-      </header>
 
-      {!isLoading && !error && all.length > 0 && (
-        <div className="kpi-strip">
-          <Kpi label="Patients monitored" value={all.length} hint="Active stays" />
-          <Kpi label="At risk" value={atRisk} hint="Either task at 50% or above" />
-          <Kpi
-            label="Complete inputs"
-            value={`${complete} of ${all.length}`}
-            hint="All three modalities present"
-          />
-        </div>
-      )}
+        {!isLoading && !error && all.length > 0 && (
+          <div className="mt-8 flex flex-wrap gap-x-14 gap-y-6">
+            <Kpi label="Patients monitored" value={all.length} hint="Active stays" />
+            <Kpi label="At risk" value={atRisk} hint="Either task at 50% or above" />
+            <Kpi
+              label="Complete inputs"
+              value={`${complete} of ${all.length}`}
+              hint="All three inputs present"
+            />
+          </div>
+        )}
+      </header>
 
       <Card bodyClassName="p-0">
         <div className="flex flex-wrap items-center justify-end gap-3 border-b border-hairline px-5 py-4">
@@ -134,7 +134,7 @@ export function DashboardPage() {
               <table className="w-full min-w-[760px] text-sm">
                 <thead>
                   <tr className="table-head">
-                    {['Patient', 'Bed', 'Mortality', 'Pneumonia', 'Modalities', 'Time stamp'].map(
+                    {['Patient', 'Bed', 'Mortality', 'Pneumonia', 'Inputs', 'Last scored'].map(
                       (heading) => (
                         <th key={heading}>{heading}</th>
                       ),

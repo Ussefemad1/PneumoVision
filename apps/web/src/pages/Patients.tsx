@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 
+import { cn } from '../lib/cn.js';
 import { apiErrorMessage, getData, postData } from '../lib/api.js';
 import { relativeTime } from '../lib/format.js';
 import { Icon } from '../components/icons.jsx';
@@ -72,7 +73,7 @@ export function PatientsPage() {
     <div className="flex flex-col gap-[22px]">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-[28px] font-bold tracking-[-0.02em] text-ink">Patients</h1>
+          <h1 className="page-title text-ink">Patients</h1>
           <p className="mt-1.5 text-ink-secondary">
             Your {all.length} {view === 'discharged' ? 'discharged ' : ''}
             {all.length === 1 ? 'patient' : 'patients'}. Open one to see every analysis run on them,
@@ -97,7 +98,7 @@ export function PatientsPage() {
             options={VIEW_OPTIONS}
             ariaLabel="Active or discharged patients"
           />
-          <label className="field-input flex min-w-[240px] items-center gap-2 text-sm">
+          <label className="field-input flex min-w-[280px] items-center gap-2 text-sm">
             <Icon name="search" size={16} className="flex-none text-ink-secondary" />
             <input
               type="search"
@@ -184,7 +185,7 @@ export function PatientsPage() {
               ))}
             </ul>
             <div className="hidden w-full min-w-0 overflow-x-auto md:block">
-              <table className="w-full min-w-[960px] text-sm">
+              <table className="w-full min-w-[860px] text-sm">
                 <thead>
                   <tr className="table-head">
                     {[
@@ -199,14 +200,23 @@ export function PatientsPage() {
                       'Last scored',
                       '',
                     ].map((heading, i) => (
-                      <th key={heading || `spacer-${i}`}>{heading}</th>
+                      <th
+                        key={heading || `spacer-${i}`}
+                        className={cn(
+                          heading !== 'Patient' && 'max-[1399px]:!px-2',
+                          heading === 'Last scored' && 'max-[1399px]:hidden',
+                          heading === 'Patient' && '!pl-5',
+                        )}
+                      >
+                        {heading}
+                      </th>
                     ))}
                   </tr>
                 </thead>
                 <tbody>
                   {rows.map((row) => (
                     <tr key={row.stayId} className="border-t border-hairline hover:bg-softer">
-                      <td className="px-3.5 py-3 pl-5">
+                      <td className="whitespace-nowrap px-2 py-3 min-[1400px]:px-3.5 pl-5">
                         <Link
                           to={`/stays/${row.stayId}`}
                           className="font-semibold text-ink hover:underline"
@@ -214,25 +224,31 @@ export function PatientsPage() {
                           {row.pseudoId}
                         </Link>
                       </td>
-                      <td className="px-3.5 py-3 text-ink">
+                      <td className="whitespace-nowrap px-2 py-3 min-[1400px]:px-3.5 text-ink">
                         {row.name ?? <span className="text-ink-muted">Not recorded</span>}
                       </td>
-                      <td className="tnum px-3.5 py-3 text-ink-secondary">{row.age}</td>
-                      <td className="px-3.5 py-3 text-ink-secondary">{row.sex}</td>
-                      <td className="px-3.5 py-3 text-ink-secondary">{row.bedLabel}</td>
-                      <td className="px-3.5 py-3">
+                      <td className="tnum px-2 py-3 min-[1400px]:px-3.5 text-ink-secondary">
+                        {row.age}
+                      </td>
+                      <td className="px-2 py-3 min-[1400px]:px-3.5 text-ink-secondary">
+                        {row.sex}
+                      </td>
+                      <td className="whitespace-nowrap px-2 py-3 min-[1400px]:px-3.5 text-ink-secondary">
+                        {row.bedLabel}
+                      </td>
+                      <td className="px-2 py-3 min-[1400px]:px-3.5">
                         <RiskBadge probability={row.mortality} />
                       </td>
-                      <td className="px-3.5 py-3">
+                      <td className="px-2 py-3 min-[1400px]:px-3.5">
                         <RiskBadge probability={row.pneumonia} />
                       </td>
-                      <td className="px-3.5 py-3">
+                      <td className="px-2 py-3 min-[1400px]:px-3.5">
                         <ModalityBadges availability={row.availability} />
                       </td>
-                      <td className="whitespace-nowrap px-3.5 py-3 text-xs text-ink-secondary">
+                      <td className="whitespace-nowrap px-2 py-3 min-[1400px]:px-3.5 max-[1399px]:hidden text-xs text-ink-secondary">
                         {row.lastScoredAt ? relativeTime(row.lastScoredAt) : 'No analyses yet'}
                       </td>
-                      <td className="whitespace-nowrap px-3.5 py-3 pr-5 text-right">
+                      <td className="whitespace-nowrap px-2 py-3 min-[1400px]:px-3.5 pr-5 text-right">
                         <Link
                           to={`/analyze/new?stayId=${row.stayId}`}
                           className="text-xs font-semibold text-accent-ink hover:underline"

@@ -21,9 +21,9 @@ export function Card({
   return (
     <section className={cn('card', className)}>
       {(title ?? actions) && (
-        <header className="flex items-start justify-between gap-4 border-b border-hairline px-4 py-3">
+        <header className="flex items-start justify-between gap-4 px-4 pb-1 pt-3">
           <div className="min-w-0">
-            {title && <h2 className="text-sm font-semibold text-ink">{title}</h2>}
+            {title && <h2 className="text-[19px] font-bold leading-6 text-ink">{title}</h2>}
             {subtitle && <p className="mt-0.5 text-xs text-ink-muted">{subtitle}</p>}
           </div>
           {actions && <div className="shrink-0">{actions}</div>}
@@ -47,7 +47,7 @@ export function Button({
     <button
       {...props}
       className={cn(
-        'inline-flex items-center justify-center gap-1.5 rounded-control font-medium transition',
+        'press inline-flex items-center justify-center gap-1.5 rounded-control font-semibold transition',
         'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2',
         'focus-visible:outline-accent',
         'disabled:cursor-not-allowed disabled:opacity-50',
@@ -149,7 +149,7 @@ export function Chip({
     <span
       title={title}
       className={cn(
-        'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium',
+        'inline-flex items-center gap-1 rounded-control px-2 py-0.5 text-xs font-medium',
         className,
       )}
     >
@@ -183,11 +183,9 @@ export function Kpi({
   hint?: ReactNode | undefined;
 }) {
   return (
-    <div className="kpi flex flex-col gap-1.5">
+    <div className="kpi flex flex-col gap-1">
       <div className="eyebrow">{label}</div>
-      <div className="tnum kpi-value">
-        {value}
-      </div>
+      <div className="big-number text-[52px]">{value}</div>
       {hint && <div className="text-xs text-ink-secondary">{hint}</div>}
     </div>
   );
@@ -220,7 +218,7 @@ export function Segmented<T extends string>({
           aria-checked={value === option.value}
           onClick={() => onChange(option.value)}
           className={cn(
-            'h-[34px] rounded-lg px-3.5 text-[13px] transition',
+            'h-[34px] rounded-control px-3.5 text-[15px] transition',
             value === option.value
               ? 'bg-surface-1 font-semibold text-ink shadow-sm'
               : 'font-medium text-ink-secondary hover:text-ink',

@@ -6,16 +6,7 @@ import { apiErrorMessage } from '../lib/api.js';
 import { Button } from '../components/ui.jsx';
 import { LogoMark, Wordmark } from '../components/Logo.jsx';
 
-/**
- * Sign-in. The lungs artwork is purely decorative (alt="") and sits behind a
- * radial glow; the heading block gets its own halo so the wordmark stays
- * readable over the artwork in both themes.
- *
- * The two artwork variants are swapped with Tailwind's `dark:` variant — the
- * one place it is still the right tool, because this is an asset swap, not a
- * colour. It covers both theme paths: lib/theme.ts mirrors a `.dark` class as
- * well as stamping `data-theme`.
- */
+/** Sign-in: a real radiograph fills the page beside the form (credited on Help). */
 export function LoginPage() {
   const { user, isLoading, login } = useAuth();
   const navigate = useNavigate();
@@ -42,16 +33,13 @@ export function LoginPage() {
       <div className="login-panel">
         <div className="login-brand">
           <LogoMark size={44} />
-          <h1>
+          <h1 className="page-title">
             <Wordmark />
           </h1>
           <p>See the reasoning behind every risk score.</p>
         </div>
-        <form
-          onSubmit={onSubmit}
-          className="flex w-full flex-col gap-[18px]"
-        >
-          <label className="flex flex-col gap-2 text-[13px] font-semibold text-ink" htmlFor="email">
+        <form onSubmit={onSubmit} className="flex w-full flex-col gap-[18px]">
+          <label className="flex flex-col gap-2 text-sm font-semibold text-ink" htmlFor="email">
             Email
             <input
               id="email"
@@ -65,10 +53,7 @@ export function LoginPage() {
             />
           </label>
 
-          <label
-            className="flex flex-col gap-2 text-[13px] font-semibold text-ink"
-            htmlFor="password"
-          >
+          <label className="flex flex-col gap-2 text-sm font-semibold text-ink" htmlFor="password">
             Password
             <input
               id="password"

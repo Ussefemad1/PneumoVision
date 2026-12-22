@@ -9,7 +9,7 @@ import { percent, shortDateTime } from '../lib/format.js';
 import { riskBand } from '../lib/risk.js';
 import { ReceivedInputs } from '../features/analyze/ReceivedInputs.jsx';
 import { PrintReport, type ReportSource } from '../features/report/PrintReport.jsx';
-import { RiskBadge } from '../components/risk.jsx';
+import { RiskBadge, RiskScale } from '../components/risk.jsx';
 import { Button, Card, ErrorState, Skeleton } from '../components/ui.jsx';
 
 /** Input names as a clinician writes them, for the printed report. */
@@ -135,9 +135,7 @@ export function PredictionReportPage() {
               <span>/</span>
               <span>{taskLabel(data.task, data.modelVersion)}</span>
             </div>
-            <h1 className="mt-1 text-[28px] font-bold tracking-[-0.02em] text-ink">
-              Analysis result
-            </h1>
+            <h1 className="mt-1 page-title text-ink">Analysis result</h1>
           </div>
           <Button size="sm" onClick={() => window.print()} className="print:hidden">
             Print / save as PDF
@@ -146,7 +144,6 @@ export function PredictionReportPage() {
 
         {/* The result, up front. */}
         <Card
-          className="border-2"
           title="Result"
           actions={fusionKind === 'mock' ? <SimulatedChip /> : undefined}
           bodyClassName="p-6"
@@ -154,12 +151,10 @@ export function PredictionReportPage() {
           <div className="result">
             <div>
               <div className="eyebrow">{taskLabel(data.task, data.modelVersion)}</div>
-              <p className="result-number mt-3" style={{ color: band.inkVar }}>
+              <p className="big-number mt-2 text-[clamp(84px,11vw,148px)]">
                 {percent(result.probability)}
               </p>
-              <p className="mt-3 text-[26px] font-bold tracking-[-0.02em] text-ink">
-                {band.label} risk
-              </p>
+              <p className="mt-2 text-[28px] font-bold text-ink">{band.label} risk</p>
             </div>
 
             <dl className="grid shrink-0 grid-cols-[auto_auto] gap-x-5 gap-y-2 text-[13px]">
@@ -172,23 +167,8 @@ export function PredictionReportPage() {
               <dt className="text-ink-secondary">Analysed on</dt>
               <dd className="tnum text-ink">{shortDateTime(data.createdAt)}</dd>
             </dl>
-            <div className="result-scale" aria-hidden="true">
-              {(['low', 'moderate', 'high', 'critical'] as const).map((b, i) => (
-                <span
-                  key={b}
-                  style={
-                    b === band.band
-                      ? { background: band.cssVar, gridRow: 1, gridColumn: i + 1 }
-                      : { gridRow: 1, gridColumn: i + 1 }
-                  }
-                />
-              ))}
-              {(['Low', 'Moderate', 'High', 'Critical'] as const).map((l) => (
-                <small key={l} className={l === band.label ? 'on' : ''}>
-                  {l}
-                </small>
-              ))}
-              <span className="result-pin" style={{ left: `${result.probability * 100}%` }} />
+            <div className="col-span-full">
+              <RiskScale probability={result.probability} />
             </div>
           </div>
         </Card>
@@ -250,9 +230,9 @@ export function PredictionReportPage() {
                         <span className="truncate text-sm text-ink-secondary">
                           {MODALITY_LABELS[w.key]}
                         </span>
-                        <span className="h-2 overflow-hidden rounded-full bg-surface-3">
+                        <span className="h-2 overflow-hidden bg-surface-3">
                           <span
-                            className="block h-full rounded-full bg-accent"
+                            className="grow-bar block h-full bg-accent"
                             style={{ width: `${Math.max(2, share * 100)}%` }}
                           />
                         </span>

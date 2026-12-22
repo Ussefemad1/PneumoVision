@@ -45,16 +45,14 @@ export function ReceivedInputs({ prediction }: { prediction: Prediction }) {
       ) : (
         <div className="grid gap-4 md:grid-cols-3">
           <section aria-label="Chest X-ray received">
-            <h3 className="eyebrow">
-              Chest X-ray
-            </h3>
+            <h3 className="eyebrow">Chest X-ray</h3>
             {received.cxr ? (
               <div className="mt-2 flex items-start gap-3">
                 {image && (
                   <img
                     src={image.url}
                     alt="Chest X-ray the model received"
-                    className="h-64 w-64 bg-black object-contain"
+                    className="film-image h-72 w-72 bg-black object-contain"
                   />
                 )}
               </div>
