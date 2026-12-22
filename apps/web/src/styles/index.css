@@ -571,9 +571,11 @@ h1[tabindex='-1']:focus {
 
 /* The analysis report prints as one A4 page with sensible margins. */
 @media print {
+  /* No page margin: the browser then prints no header or footer of its own
+     (date, URL, page count). The report sheet supplies its own margins. */
   @page {
     size: A4;
-    margin: 16mm;
+    margin: 0;
   }
   body {
     background: #fff;

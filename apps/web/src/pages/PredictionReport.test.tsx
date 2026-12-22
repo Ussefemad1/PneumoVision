@@ -151,6 +151,7 @@ describe('PredictionReportPage, as a doctor reads it', () => {
       /Standalone reader/,
       /sha256/,
       /dmis-lab/,
+      /Where the model was confident/,
     ]) {
       expect(screen.queryByText(technical)).toBeNull();
     }
@@ -170,62 +171,27 @@ describe('PredictionReportPage, as a doctor reads it', () => {
     expect(screen.getAllByText('Used in the result').length).toBeGreaterThan(0);
   });
 
-  it('prints one sheet with patient, task, risk, inputs, date, doctor and comment', async () => {
+  it('prints a clinical report: patient, result with reference ranges, data, sign-off', async () => {
     renderReport({ ...prediction, requestedByName: 'Dr Synthetic', comment: 'Recheck in 6 h.' });
     await screen.findByText('Analysis result');
-    const sheet = await screen.findByText('Analysis report');
-    const article = sheet.closest('article')!;
-    expect(article).toHaveTextContent('PV-123456');
+    const article = await screen.findByRole('article', { name: 'Printable analysis report' });
+    expect(article).toHaveTextContent('Risk Assessment Report');
+    expect(article).toHaveTextContent(/Report no\. PV-R-[0-9A-F]{8}/);
     expect(article).toHaveTextContent('Synthetic Patient');
-    expect(article).toHaveTextContent('41.2%');
+    expect(article).toHaveTextContent('PV-123456');
+    expect(article).toHaveTextContent('64 years / Female');
+    expect(article).toHaveTextContent('ICU, bed 7');
     expect(article).toHaveTextContent('Dr Synthetic');
+    expect(article).toHaveTextContent('41.2%');
+    expect(article).toHaveTextContent('MODERATE');
+    expect(article).toHaveTextContent('Moderate: 25% to 49.9%');
+    // Each served input has a row: the two given are analysed, the X-ray is not.
+    expect(article).toHaveTextContent(/Vital signs\s*Analysed\s*48 of 48 hours charted/);
+    expect(article).toHaveTextContent(/Chest X-ray\s*Not provided/);
+    expect(article).toHaveTextContent(/based on vital signs, radiology report and discharge notes/);
+    expect(article).toHaveTextContent('Chest X-ray was not provided');
     expect(article).toHaveTextContent('Recheck in 6 h.');
-    expect(article).toHaveTextContent(/Inputs used.*Vitals, Radiology report/);
-    expect(article).not.toHaveTextContent(/r3-fusion|AUROC|sha256/);
-  });
-
-  it('labels maps the model did not really compute as Simulated', async () => {
-    const result = prediction.result!;
-    renderReport({
-      ...prediction,
-      result: {
-        ...result,
-        confidence: {
-          ...result.confidence,
-          ehrTimesteps: Array.from({ length: 48 }, () => 0.8),
-        },
-      },
-    });
-    await screen.findByText('Where the model was confident');
-    // Fusion mode: the service simulates every map.
-    expect(screen.getAllByText('Simulated').length).toBeGreaterThan(0);
-    expect(screen.getByText(/are illustrations/)).toBeInTheDocument();
-  });
-
-  it('shows a real reader map without the Simulated label', async () => {
-    const result = prediction.result!;
-    renderReport({
-      ...prediction,
-      result: {
-        ...result,
-        fusionModel: null,
-        sources: {
-          ...result.sources!,
-          fusion: 'average',
-          ehr: {
-            kind: 'trained',
-            model: 'EHR reader',
-            testAuroc: null,
-            confidence: 'uncalibrated',
-          },
-        },
-        confidence: {
-          ...result.confidence,
-          ehrTimesteps: Array.from({ length: 48 }, () => 0.8),
-        },
-      },
-    });
-    await screen.findByText('Where the model was confident');
-    expect(screen.queryByText('Simulated')).toBeNull();
+    expect(article).toHaveTextContent(/Reviewed by.*Signature.*Date/);
+    expect(article).not.toHaveTextContent(/r3-fusion|AUROC|sha256|dmis-lab/);
   });
 });

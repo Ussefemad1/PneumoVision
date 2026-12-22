@@ -7,7 +7,6 @@ import { AnalysesPage } from '../pages/Analyses.jsx';
 import { AnalyzePage } from '../pages/Analyze.jsx';
 import { DashboardPage } from '../pages/Dashboard.jsx';
 import { HelpPage } from '../pages/Help.jsx';
-import { PerformancePage } from '../pages/Performance.jsx';
 import { ActivityPage } from '../pages/Activity.jsx';
 import { PatientsPage } from '../pages/Patients.jsx';
 import { LoginPage } from '../pages/Login.jsx';
@@ -42,7 +41,6 @@ export function App() {
                 <Route path="/analyze" element={<AnalyzeIndex />} />
                 <Route path="/analyses" element={<Navigate to="/analyze" replace />} />
                 <Route path="/help" element={<HelpPage />} />
-                <Route path="/performance" element={<PerformancePage />} />
                 {/* Clinical work: doctors only. */}
                 <Route element={<RequireRole role="doctor" />}>
                   <Route path="/analyze/new" element={<AnalyzePage />} />

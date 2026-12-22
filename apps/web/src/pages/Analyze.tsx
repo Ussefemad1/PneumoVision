@@ -130,21 +130,11 @@ export function AnalyzePage() {
   const statusText =
     phase === 'uploading' && progress !== null ? `${Math.round(progress * 100)}%` : '';
 
-  const dataAdded = hasCxr || hasEhr || sendable.length > 0;
   const sourceRows: [string, boolean][] = [
     ['Chest X-ray', hasCxr],
     ['Clinical notes', sendable.length > 0],
     ['Vitals', hasEhr],
   ];
-  const steps = [
-    { id: 'step-task', n: 1, label: 'Choose task', done: true },
-    { id: 'step-data', n: 2, label: 'Add data', done: dataAdded },
-    { id: 'step-run', n: 3, label: 'Review & run', done: canSubmit },
-  ];
-  // Guarded: jsdom does not implement scrollIntoView.
-  const jumpTo = (id: string) =>
-    document.getElementById(id)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
-
   return (
     <div className="mx-auto flex w-full max-w-[1100px] flex-col gap-[22px]">
       <div>
@@ -162,9 +152,11 @@ export function AnalyzePage() {
           )}
           {stay.data && (
             <>
-              Patient <span className="font-medium">{stay.data.patient.pseudoId}</span>
-              {stay.data.patient.name ? ` (${stay.data.patient.name})` : ''} · bed{' '}
-              {stay.data.bedLabel}{' '}
+              Patient{' '}
+              <span className="font-medium">
+                {stay.data.patient.name ?? stay.data.patient.pseudoId}
+              </span>{' '}
+              · bed {stay.data.bedLabel}{' '}
               <Link to="/analyze/new" className="ml-2 underline">
                 Change patient
               </Link>
@@ -174,36 +166,6 @@ export function AnalyzePage() {
       ) : (
         <PatientPicker onPick={(id) => void navigate(`/analyze/new?stayId=${id}`)} />
       )}
-
-      <ol className="flex flex-wrap items-center gap-2">
-        {steps.map((step, i) => (
-          <li key={step.id} className="flex items-center gap-2">
-            {i > 0 && <span aria-hidden="true" className="h-0.5 w-8 rounded bg-hairline" />}
-            <button
-              onClick={() => jumpTo(step.id)}
-              className={cn(
-                'flex items-center gap-2.5 rounded-xl py-2 pl-2 pr-3.5 text-sm transition',
-                step.done ? 'bg-surface-1 shadow-card ring-1 ring-hairline' : 'hover:bg-surface-1',
-              )}
-            >
-              <span
-                aria-hidden="true"
-                className={cn(
-                  'grid h-8 w-8 place-items-center rounded-full text-[13px] font-bold',
-                  step.done
-                    ? 'bg-accent text-accent-on'
-                    : 'text-ink-secondary ring-[1.5px] ring-hairline',
-                )}
-              >
-                {step.n}
-              </span>
-              <span className={step.done ? 'font-semibold text-ink' : 'text-ink-secondary'}>
-                {step.label}
-              </span>
-            </button>
-          </li>
-        ))}
-      </ol>
 
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="flex min-w-0 flex-col gap-4">
@@ -378,8 +340,7 @@ function PatientPicker({ onPick }: { onPick: (stayId: string) => void }) {
             </option>
             {rows.map((r) => (
               <option key={r.stayId} value={r.stayId}>
-                {r.pseudoId}
-                {r.name ? ` · ${r.name}` : ''} · bed {r.bedLabel}
+                {r.name ?? r.pseudoId} · bed {r.bedLabel}
               </option>
             ))}
           </select>

@@ -23,7 +23,6 @@ const DOCTOR_NAV: NavItem[] = [
   { to: '/', label: 'Overview', icon: 'grid', end: true },
   { to: '/patients', label: 'Patients', icon: 'users' },
   { to: '/analyze', label: 'Analyses', icon: 'history' },
-  { to: '/performance', label: 'Model performance', icon: 'chart' },
   { to: '/help', label: 'Help', icon: 'info' },
 ];
 
@@ -32,7 +31,6 @@ const ADMIN_NAV: NavItem[] = [
   { to: '/users', label: 'Users', icon: 'shield' },
   { to: '/analyze', label: 'All analyses', icon: 'history' },
   { to: '/activity', label: 'Activity log', icon: 'pulse' },
-  { to: '/performance', label: 'Model performance', icon: 'chart' },
   { to: '/help', label: 'Help', icon: 'info' },
 ];
 
@@ -43,7 +41,6 @@ const PAGE_TITLES: [RegExp, string][] = [
   [/^\/analyze\/new/, 'New analysis'],
   [/^\/analyze/, 'Analyses'],
   [/^\/help/, 'Help'],
-  [/^\/performance/, 'Model performance'],
   [/^\/users/, 'Users'],
   [/^\/activity/, 'Activity log'],
   [/^\/replay/, 'ICU Replay'],

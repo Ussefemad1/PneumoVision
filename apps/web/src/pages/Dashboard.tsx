@@ -101,10 +101,10 @@ export function DashboardPage() {
                         to={`/stays/${row.stayId}`}
                         className="font-semibold text-ink hover:underline"
                       >
-                        {row.pseudoId}
+                        {row.name ?? row.pseudoId}
                       </Link>
                       <div className="truncate text-xs text-ink-secondary">
-                        {row.name ? `${row.name} · ` : ''}
+                        {row.name ? `${row.pseudoId} · ` : ''}
                         {row.age}y · {row.sex} · bed {row.bedLabel}
                       </div>
                     </div>
@@ -149,10 +149,10 @@ export function DashboardPage() {
                           to={`/stays/${row.stayId}`}
                           className="font-semibold text-ink hover:underline"
                         >
-                          {row.pseudoId}
+                          {row.name ?? row.pseudoId}
                         </Link>
                         <div className="text-xs text-ink-secondary">
-                          {row.name ? `${row.name} · ` : ''}
+                          {row.name ? `${row.pseudoId} · ` : ''}
                           {row.age}y · {row.sex}
                         </div>
                       </td>

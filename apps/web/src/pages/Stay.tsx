@@ -122,7 +122,6 @@ export function StayPage() {
 function StayHeader({ stay }: { stay: StayDetail }) {
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState(false);
-  const [confirming, setConfirming] = useState(false);
   // An Analyze run is stored as a stay with a placeholder ward and bed; show
   // it as an analysis, not as an admission.
   const adhoc = stay.status === 'adhoc';
@@ -136,12 +135,8 @@ function StayHeader({ stay }: { stay: StayDetail }) {
     void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
   };
   const setStatus = useMutation({
-    mutationFn: (status: 'active' | 'discharged') =>
-      patchData(`/stays/${stay.id}/status`, { status }),
-    onSuccess: () => {
-      setConfirming(false);
-      refresh();
-    },
+    mutationFn: (status: 'active') => patchData(`/stays/${stay.id}/status`, { status }),
+    onSuccess: refresh,
   });
 
   return (
@@ -168,29 +163,11 @@ function StayHeader({ stay }: { stay: StayDetail }) {
 
         <div className="order-last flex flex-wrap items-center gap-2 min-[900px]:order-none">
           {!adhoc && !editing && <Button onClick={() => setEditing(true)}>Edit patient</Button>}
-          {!adhoc &&
-            (discharged ? (
-              <Button disabled={setStatus.isPending} onClick={() => setStatus.mutate('active')}>
-                Readmit
-              </Button>
-            ) : confirming ? (
-              <span className="flex items-center gap-2 rounded-control bg-surface-3 px-3 py-1.5 text-sm text-ink">
-                Discharge this patient?
-                <Button
-                  size="sm"
-                  variant="danger"
-                  disabled={setStatus.isPending}
-                  onClick={() => setStatus.mutate('discharged')}
-                >
-                  Yes, discharge
-                </Button>
-                <Button size="sm" variant="ghost" onClick={() => setConfirming(false)}>
-                  Cancel
-                </Button>
-              </span>
-            ) : (
-              <Button onClick={() => setConfirming(true)}>Discharge</Button>
-            ))}
+          {!adhoc && discharged && (
+            <Button disabled={setStatus.isPending} onClick={() => setStatus.mutate('active')}>
+              Readmit
+            </Button>
+          )}
           <Link
             to={`/analyze/new?stayId=${stay.id}`}
             className="inline-flex h-11 items-center gap-2 rounded-control bg-accent px-4 text-sm font-semibold text-accent-on transition hover:brightness-110"

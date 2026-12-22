@@ -45,10 +45,6 @@ const STEPS: { title: string; body: React.ReactNode }[] = [
     title: 'Follow the patient',
     body: 'Each patient page keeps every analysis, a chart comparing them over time and the change from the previous run. Add a comment to any analysis to record your reasoning.',
   },
-  {
-    title: 'Discharge',
-    body: 'When a patient leaves, use Discharge on their page. They leave the overview but stay under Patients, Discharged, and can be readmitted.',
-  },
 ];
 
 export function HelpPage() {

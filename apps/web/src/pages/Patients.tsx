@@ -16,18 +16,11 @@ import {
   SkeletonRows,
 } from '../components/ui.jsx';
 
-type SearchBy = 'id' | 'bed';
-
 type StayView = 'active' | 'discharged';
 
 const VIEW_OPTIONS: { value: StayView; label: string }[] = [
   { value: 'active', label: 'Active' },
   { value: 'discharged', label: 'Discharged' },
-];
-
-const SEARCH_OPTIONS: { value: SearchBy; label: string }[] = [
-  { value: 'id', label: 'ID' },
-  { value: 'bed', label: 'Bed' },
 ];
 
 /**
@@ -41,7 +34,6 @@ const SEARCH_OPTIONS: { value: SearchBy; label: string }[] = [
  */
 export function PatientsPage() {
   const [view, setView] = useState<StayView>('active');
-  const [searchBy, setSearchBy] = useState<SearchBy>('id');
   const [query, setQuery] = useState('');
   const [params, setParams] = useSearchParams();
   const adding = params.get('add') === '1';
@@ -69,7 +61,9 @@ export function PatientsPage() {
     .filter((r) =>
       needle === ''
         ? true
-        : (searchBy === 'id' ? r.pseudoId : r.bedLabel).toLowerCase().includes(needle),
+        : // Name or bed number, one box.
+          (r.name ?? '').toLowerCase().includes(needle) ||
+          r.bedLabel.toLowerCase().includes(needle),
     )
     .slice()
     .sort((a, b) => a.pseudoId.localeCompare(b.pseudoId));
@@ -103,25 +97,17 @@ export function PatientsPage() {
             options={VIEW_OPTIONS}
             ariaLabel="Active or discharged patients"
           />
-          <div className="flex flex-wrap items-center gap-3">
-            <Segmented
-              value={searchBy}
-              onChange={setSearchBy}
-              options={SEARCH_OPTIONS}
-              ariaLabel="Search by"
+          <label className="field-input flex min-w-[240px] items-center gap-2 text-sm">
+            <Icon name="search" size={16} className="flex-none text-ink-secondary" />
+            <input
+              type="search"
+              aria-label="Search by name or bed number"
+              placeholder="Search by name or bed number"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              className="w-full border-0 bg-transparent p-0 text-ink outline-none"
             />
-            <label className="field-input flex min-w-[240px] items-center gap-2 text-sm">
-              <Icon name="search" size={16} className="flex-none text-ink-secondary" />
-              <input
-                type="search"
-                aria-label={searchBy === 'id' ? 'Search by patient ID' : 'Search by bed number'}
-                placeholder={searchBy === 'id' ? 'Search by patient ID' : 'Search by bed number'}
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                className="w-full border-0 bg-transparent p-0 text-ink outline-none"
-              />
-            </label>
-          </div>
+          </label>
         </div>
 
         {isLoading ? (
@@ -142,7 +128,7 @@ export function PatientsPage() {
             }
             description={
               all.length
-                ? `Try a different ${searchBy === 'id' ? 'patient ID' : 'bed number'}.`
+                ? 'Try a different name or bed number.'
                 : 'Add a patient, then run analyses on them from their page.'
             }
           />
