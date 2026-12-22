@@ -36,7 +36,7 @@ const ADMIN_NAV: NavItem[] = [
 
 /** Browser-tab title per route, so a page change is announced and history entries are distinct. */
 const PAGE_TITLES: [RegExp, string][] = [
-  [/^\/$/, 'Ward overview'],
+  [/^\/$/, 'Dashboard'],
   [/^\/patients/, 'Patients'],
   [/^\/analyze\/new/, 'New analysis'],
   [/^\/analyze/, 'Analyses'],

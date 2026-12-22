@@ -6,7 +6,7 @@ import { RiskTrajectoryChart, trajectorySummary } from './charts.jsx';
 
 describe('pageTitle', () => {
   it('names each page in the browser tab', () => {
-    expect(pageTitle('/')).toBe('Ward overview · PneumoVision');
+    expect(pageTitle('/')).toBe('Dashboard · PneumoVision');
     expect(pageTitle('/analyze/new')).toBe('New analysis · PneumoVision');
     expect(pageTitle('/analyze')).toBe('Analyses · PneumoVision');
     expect(pageTitle('/predictions/abc')).toBe('Analysis result · PneumoVision');

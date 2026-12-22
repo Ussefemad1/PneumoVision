@@ -57,3 +57,11 @@ export interface SimulationEvent {
   cursorHour: number;
   totalHours: number;
 }
+
+/** An ICU Replay score. Shown on the replay screen only; never saved. */
+export interface ReplayScoreEvent {
+  stayId: string;
+  task: 'mortality' | 'pneumonia';
+  cutoffTime: string;
+  probability: number;
+}

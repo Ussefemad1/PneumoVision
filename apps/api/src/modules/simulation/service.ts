@@ -3,6 +3,7 @@ import type { Types } from 'mongoose';
 
 import { StayModel, VitalsModel } from '../../db/models.js';
 import type { Logger } from '../../lib/logger.js';
+import { ApiError } from '../../middleware/errorHandler.js';
 import type { RealtimeBus } from '../../realtime/bus.js';
 import type { PredictionService } from '../../services/predictionService.js';
 
@@ -10,7 +11,9 @@ import type { PredictionService } from '../../services/predictionService.js';
  * ICU Replay (P1).
  *
  * Walks a stay's existing hourly vitals forward in wall-clock time, emitting
- * each hour over the socket and re-scoring every few hours. This demonstrates
+ * each hour over the socket and re-scoring every few hours. The scores go to
+ * the replay screen only: they are never saved as analyses, so a playback
+ * does not fill the patient's history with runs nobody requested. This demonstrates
  * near-real-time bedside surveillance on retrospective data without inventing
  * any new measurements — it replays what the stay already contains.
  *
@@ -29,6 +32,8 @@ interface ActiveReplay {
   cursorHour: number;
   totalHours: number;
   startHour: number;
+  /** A score is in flight; ticks keep playing but do not start another. */
+  scoring: boolean;
 }
 
 export class SimulationService {
@@ -45,10 +50,15 @@ export class SimulationService {
     this.stop(stayId);
 
     const stay = await StayModel.findById(stayId).lean();
-    if (!stay) throw new Error('stay not found');
+    if (!stay) throw ApiError.notFound('Stay');
 
     const points = await VitalsModel.find({ 'meta.stayId': stayId }).sort({ ts: 1 }).lean();
-    if (points.length === 0) throw new Error('stay has no vitals to replay');
+    if (points.length === 0) {
+      throw ApiError.badRequest(
+        'NO_VITALS',
+        'This patient has no vital signs (EHR) to replay. Upload a vitals CSV in a new analysis first.',
+      );
+    }
 
     // Start partway in, so the replay reaches interesting territory quickly
     // rather than spending its first minute on a stable baseline.
@@ -63,6 +73,7 @@ export class SimulationService {
       cursorHour: startHour,
       totalHours: points.length,
       startHour,
+      scoring: false,
       timer: setInterval(() => {
         void this.tick(stayId, points, requestId);
       }, intervalMs),
@@ -96,24 +107,36 @@ export class SimulationService {
     });
 
     const hoursElapsed = replay.cursorHour - replay.startHour;
-    if (hoursElapsed > 0 && hoursElapsed % RESCORE_EVERY_HOURS === 0) {
-      // Cut off at the replayed instant, so the prediction only ever sees
-      // data the replay has reached — the same F8 rule as a live request.
-      try {
-        await this.predictions.request({
-          stayId,
-          task: 'mortality',
-          cutoffTime: new Date(point.ts.getTime() + 1),
-          requestedBy: null,
-          requestId,
-        });
-      } catch (err) {
-        this.logger.warn({ stayId: key, err: (err as Error).message }, 'replay scoring failed');
-      }
-    }
-
+    // Advance before any await: a tick that waited on the model used to let
+    // the next tick read the same hour, which scored it twice.
     replay.cursorHour += 1;
     this.bus.simulationStatus(key, this.statusOf(key));
+
+    if (hoursElapsed > 0 && hoursElapsed % RESCORE_EVERY_HOURS === 0 && !replay.scoring) {
+      // Cut off at the replayed instant, so the score only ever sees data
+      // the replay has reached — the same F8 rule as a live request.
+      const cutoffTime = new Date(point.ts.getTime() + 1);
+      replay.scoring = true;
+      try {
+        const probability = await this.predictions.score({
+          stayId,
+          task: 'mortality',
+          cutoffTime,
+          requestId,
+        });
+        if (this.active.get(key) === replay) {
+          this.bus.replayScore(key, {
+            task: 'mortality',
+            cutoffTime: cutoffTime.toISOString(),
+            probability,
+          });
+        }
+      } catch (err) {
+        this.logger.warn({ stayId: key, err: (err as Error).message }, 'replay scoring failed');
+      } finally {
+        replay.scoring = false;
+      }
+    }
 
     if (replay.cursorHour >= replay.totalHours) this.stop(stayId);
   }

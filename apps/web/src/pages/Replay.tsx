@@ -1,16 +1,14 @@
-import type { RiskTrajectory, SimulationStatus, WardDashboard } from '@pneumovision/shared';
+import type { SimulationStatus, TrajectoryPoint, WardDashboard } from '@pneumovision/shared';
 import { REPLAY_SPEEDS } from '@pneumovision/shared';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
 
 import { apiErrorMessage, getData, postData } from '../lib/api.js';
 import { cn } from '../lib/cn.js';
 import { percent, timeOnly } from '../lib/format.js';
-import { SEVERITY_INFO } from '../lib/risk.js';
 import {
   getSocket,
-  type AlertEvent,
-  type PredictionEvent,
+  type ReplayScoreEvent,
   type SimulationEvent,
   type VitalsEvent,
 } from '../lib/socket.js';
@@ -27,40 +25,25 @@ const WATCHED = [
   'Temperature',
 ] as const;
 
-interface Toast {
-  id: string;
-  severity: 'info' | 'warning' | 'critical';
-  rule: string;
-  value: number;
-}
-
 /**
  * P1: ICU Replay.
  *
  * Walks a stay's recorded hours forward in wall-clock time, re-scoring
  * periodically, so the surveillance behaviour is visible on retrospective
- * data. Everything here is driven by socket events from the API.
+ * data. Everything here is driven by socket events from the API. The scores
+ * live on this screen only: they are not saved to the patient's history.
  */
 export function ReplayPage() {
-  const queryClient = useQueryClient();
   const [stayId, setStayId] = useState('');
   const [speed, setSpeed] = useState<number>(60);
   const [status, setStatus] = useState<SimulationStatus | null>(null);
   const [ticks, setTicks] = useState<VitalsEvent[]>([]);
-  const [toasts, setToasts] = useState<Toast[]>([]);
+  const [scores, setScores] = useState<TrajectoryPoint[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const toastTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
 
   const { data: dashboard } = useQuery({
     queryKey: ['dashboard', { ward: '' }],
     queryFn: () => getData<WardDashboard>('/dashboard/ward'),
-  });
-
-  const trajectory = useQuery({
-    queryKey: ['trajectory', stayId, 'mortality'],
-    queryFn: () =>
-      getData<RiskTrajectory>(`/stays/${stayId}/risk-trajectory`, { task: 'mortality' }),
-    enabled: Boolean(stayId),
   });
 
   const start = useMutation({
@@ -69,6 +52,7 @@ export function ReplayPage() {
       setStatus(s);
       setError(null);
       setTicks([]);
+      setScores([]);
     },
     onError: (err) => setError(apiErrorMessage(err, 'Could not start the replay')),
   });
@@ -78,17 +62,7 @@ export function ReplayPage() {
     onSuccess: (s) => setStatus(s),
   });
 
-  const pushToast = useCallback((toast: Toast) => {
-    setToasts((prev) => [...prev.slice(-2), toast]);
-    const timer = setTimeout(() => {
-      setToasts((prev) => prev.filter((t) => t.id !== toast.id));
-    }, 8000);
-    toastTimers.current.push(timer);
-  }, []);
-
-  useEffect(() => () => toastTimers.current.forEach(clearTimeout), []);
-
-  // Subscribe to the selected stay and wire the four event kinds.
+  // Subscribe to the selected stay and wire the three event kinds.
   useEffect(() => {
     if (!stayId) return;
     const socket = getSocket();
@@ -101,28 +75,30 @@ export function ReplayPage() {
     const onSimulation = (event: SimulationEvent) => {
       if (event.stayId === stayId) setStatus(event);
     };
-    const onPrediction = (event: PredictionEvent) => {
+    const onScore = (event: ReplayScoreEvent) => {
       if (event.stayId !== stayId) return;
-      void queryClient.invalidateQueries({ queryKey: ['trajectory', stayId] });
-    };
-    const onAlert = (event: AlertEvent) => {
-      if (event.stayId !== stayId) return;
-      pushToast({ id: event.id, severity: event.severity, rule: event.rule, value: event.value });
+      setScores((prev) => [
+        ...prev,
+        {
+          // Not a saved analysis: the id only keys the chart point.
+          predictionId: `replay-${prev.length}`,
+          cutoffTime: event.cutoffTime,
+          probability: event.probability,
+        },
+      ]);
     };
 
     socket.on('vitals:new', onVitals);
     socket.on('simulation:status', onSimulation);
-    socket.on('prediction:done', onPrediction);
-    socket.on('alert:new', onAlert);
+    socket.on('replay:score', onScore);
 
     return () => {
       socket.emit('unsubscribe:stay', stayId);
       socket.off('vitals:new', onVitals);
       socket.off('simulation:status', onSimulation);
-      socket.off('prediction:done', onPrediction);
-      socket.off('alert:new', onAlert);
+      socket.off('replay:score', onScore);
     };
-  }, [stayId, queryClient, pushToast]);
+  }, [stayId]);
 
   // Stop the replay when leaving the page, so a timer is not left running.
   useEffect(() => {
@@ -134,14 +110,15 @@ export function ReplayPage() {
 
   const running = status?.running ?? false;
   const progress = status && status.totalHours > 0 ? status.cursorHour / status.totalHours : 0;
-  const selected = dashboard?.rows.find((r) => r.stayId === stayId);
+  const latest = scores.at(-1)?.probability ?? null;
 
   return (
     <div className="flex flex-col gap-[22px]">
       <header>
         <h1 className="text-[28px] font-bold tracking-[-0.02em] text-ink">ICU Replay</h1>
         <p className="mt-1.5 text-ink-secondary">
-          Step a past stay forward hour by hour and watch the risk move.
+          Step a past stay forward hour by hour and watch the risk move. Replay scores are shown
+          here only and are not saved to the patient&apos;s analyses.
         </p>
       </header>
 
@@ -158,13 +135,14 @@ export function ReplayPage() {
                 setStayId(e.target.value);
                 setStatus(null);
                 setTicks([]);
+                setScores([]);
               }}
               className="field-input w-full text-sm"
             >
               <option value="">Select a stay…</option>
               {dashboard?.rows.map((row) => (
                 <option key={row.stayId} value={row.stayId}>
-                  {row.pseudoId}, {row.ward} {row.bedLabel} ({percent(row.mortality)})
+                  {row.name ?? row.pseudoId} · bed {row.bedLabel}
                 </option>
               ))}
             </select>
@@ -236,8 +214,8 @@ export function ReplayPage() {
               />
               <Kpi
                 label="Current risk"
-                value={percent(selected?.mortality ?? null)}
-                hint="In-hospital mortality"
+                value={percent(latest)}
+                hint="In-hospital mortality, at the replayed hour"
               />
               <Kpi
                 label="Hours replayed"
@@ -249,13 +227,17 @@ export function ReplayPage() {
           <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
             <Card
               title="Risk trajectory"
-              actions={selected ? <RiskBadge probability={selected.mortality} /> : undefined}
+              actions={latest !== null ? <RiskBadge probability={latest} /> : undefined}
             >
-              <RiskTrajectoryChart
-                mortality={trajectory.data?.points ?? []}
-                threshold={trajectory.data?.threshold}
-                height={260}
-              />
+              {scores.length === 0 ? (
+                <EmptyState
+                  icon="◷"
+                  title={running ? 'Waiting for the first score…' : 'No scores yet'}
+                  description="The model scores the replay every few hours of recorded data."
+                />
+              ) : (
+                <RiskTrajectoryChart mortality={scores} height={260} />
+              )}
             </Card>
 
             <Card title="Live vitals">
@@ -300,29 +282,6 @@ export function ReplayPage() {
         </>
       )}
 
-      {/* Alert toasts */}
-      <div className="pointer-events-none fixed bottom-4 right-4 z-50 flex w-80 flex-col gap-2">
-        {toasts.map((toast) => {
-          const info = SEVERITY_INFO[toast.severity];
-          return (
-            <div
-              key={toast.id}
-              role="alert"
-              className="pointer-events-auto card flex items-start gap-2 p-3 shadow-xl"
-            >
-              <span aria-hidden="true" style={{ color: info.inkVar }}>
-                {info.icon}
-              </span>
-              <div className="min-w-0 flex-1">
-                <div className="text-xs font-semibold text-ink">{info.label} alert</div>
-                <div className="mt-0.5 text-xs text-ink-secondary">{toast.rule}</div>
-              </div>
-              <span className="tnum text-xs font-medium text-ink">{percent(toast.value)}</span>
-            </div>
-          );
-        })}
-      </div>
-
       {status && (
         <dl className="flex flex-wrap gap-6 px-1 text-xs">
           <Field label="Replayed hours">
@@ -331,7 +290,7 @@ export function ReplayPage() {
             </span>
           </Field>
           <Field label="Scorings">
-            <span className="tnum">{trajectory.data?.points.length ?? 0}</span>
+            <span className="tnum">{scores.length}</span>
           </Field>
         </dl>
       )}

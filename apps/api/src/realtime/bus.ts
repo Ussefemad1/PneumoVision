@@ -15,6 +15,11 @@ export interface RealtimeBus {
   alertUpdated(alert: AlertDoc): void;
   vitalsAppended(stayId: string, point: { ts: string; values: Record<string, unknown> }): void;
   simulationStatus(stayId: string, status: unknown): void;
+  /** An ICU Replay score: shown on the replay screen only, never saved. */
+  replayScore(
+    stayId: string,
+    score: { task: string; cutoffTime: string; probability: number },
+  ): void;
 }
 
 export function stayRoom(stayId: string): string {
@@ -81,6 +86,13 @@ export class SocketBus implements RealtimeBus {
     this.io.to(stayRoom(stayId)).emit('simulation:status', status);
   }
 
+  replayScore(
+    stayId: string,
+    score: { task: string; cutoffTime: string; probability: number },
+  ): void {
+    this.io.to(stayRoom(stayId)).emit('replay:score', { stayId, ...score });
+  }
+
   private serialiseAlert(alert: AlertDoc) {
     return {
       id: String(alert._id),
@@ -102,4 +114,5 @@ export class NullBus implements RealtimeBus {
   alertUpdated(): void {}
   vitalsAppended(): void {}
   simulationStatus(): void {}
+  replayScore(): void {}
 }

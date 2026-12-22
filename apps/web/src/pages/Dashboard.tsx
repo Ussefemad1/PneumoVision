@@ -40,7 +40,7 @@ export function DashboardPage() {
   return (
     <div className="flex flex-col gap-[22px]">
       <header>
-        <h1 className="text-[28px] font-bold tracking-[-0.02em] text-ink">Ward overview</h1>
+        <h1 className="text-[28px] font-bold tracking-[-0.02em] text-ink">Dashboard</h1>
         <p className="mt-1.5 text-ink-secondary">
           Every active stay, highest risk first. Scores refresh automatically.
         </p>

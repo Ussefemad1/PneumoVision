@@ -28,6 +28,19 @@ export interface PredictionService {
    * mean it is queued. Check `status` rather than assuming.
    */
   request(args: RequestArgs): Promise<PredictionDoc>;
+  /**
+   * Scores a stay without saving anything: no prediction document, no alert,
+   * nothing in the patient's history. For ICU Replay, whose scores are a
+   * playback of past hours that nobody requested.
+   */
+  score(args: ScoreArgs): Promise<number>;
+}
+
+export interface ScoreArgs {
+  stayId: Types.ObjectId;
+  task: Task;
+  cutoffTime: Date;
+  requestId: string;
 }
 
 export interface RequestArgs {
@@ -48,6 +61,51 @@ export interface PredictionDeps {
 }
 
 /**
+ * Sends gathered inputs to the inference service and validates the answer.
+ * Shared by a saved prediction and a replay score.
+ */
+async function infer(
+  inputs: Awaited<ReturnType<typeof gatherInputs>>,
+  task: Task,
+  stayId: Types.ObjectId,
+  returnExplanations: boolean,
+  { env, inference }: PredictionDeps,
+  requestId: string,
+) {
+  // The bytes travel inside the signed body. A URL would need a clinician
+  // cookie the service does not have, and on a single-container deploy the
+  // file only exists on this container's disk.
+  const image = inputs.cxr ? await readStoredImage(env, inputs.cxr) : null;
+
+  const output = await inference.predict(
+    {
+      task,
+      // Seeding by stay keeps a patient's risk coherent across re-scorings
+      // while the service is in mock mode.
+      seed: String(stayId),
+      ehr: inputs.ehr,
+      cxr:
+        inputs.cxr && image
+          ? {
+              imageId: inputs.cxr.imageId,
+              contentType: image.contentType,
+              sha256: image.sha256,
+              dataB64: image.bytes.toString('base64'),
+            }
+          : null,
+      notes: inputs.notes.length > 0 ? inputs.notes : null,
+      theta: env.DEFAULT_THETA,
+      returnExplanations,
+    },
+    requestId,
+  );
+
+  // Validate at the boundary rather than trusting the service: a shape
+  // change upstream should fail loudly here, not corrupt a stored report.
+  return { output, result: predictionResult.parse(output.result) };
+}
+
+/**
  * Runs the whole pipeline to completion. Shared by both implementations — the
  * BullMQ worker will call exactly this.
  */
@@ -56,7 +114,7 @@ export async function runPrediction(
   deps: PredictionDeps,
   requestId: string,
 ): Promise<PredictionDoc> {
-  const { logger, bus, inference, env } = deps;
+  const { logger, bus } = deps;
   const stayId = prediction.stayId;
 
   prediction.status = 'running';
@@ -69,37 +127,7 @@ export async function runPrediction(
     prediction.inputsUsed = inputs.used;
     prediction.excludedInputs.push(...inputs.excluded);
 
-    // The bytes travel inside the signed body. A URL would need a clinician
-    // cookie the service does not have, and on a single-container deploy the
-    // file only exists on this container's disk.
-    const image = inputs.cxr ? await readStoredImage(env, inputs.cxr) : null;
-
-    const output = await inference.predict(
-      {
-        task: prediction.task,
-        // Seeding by stay keeps a patient's risk coherent across re-scorings
-        // while the service is in mock mode.
-        seed: String(stayId),
-        ehr: inputs.ehr,
-        cxr:
-          inputs.cxr && image
-            ? {
-                imageId: inputs.cxr.imageId,
-                contentType: image.contentType,
-                sha256: image.sha256,
-                dataB64: image.bytes.toString('base64'),
-              }
-            : null,
-        notes: inputs.notes.length > 0 ? inputs.notes : null,
-        theta: env.DEFAULT_THETA,
-        returnExplanations: true,
-      },
-      requestId,
-    );
-
-    // Validate at the boundary rather than trusting the service: a shape
-    // change upstream should fail loudly here, not corrupt a stored report.
-    const result = predictionResult.parse(output.result);
+    const { output, result } = await infer(inputs, prediction.task, stayId, true, deps, requestId);
 
     prediction.status = 'done';
     prediction.modelVersion = output.modelVersion;
@@ -168,5 +196,19 @@ export class InProcessPredictionService implements PredictionService {
     this.deps.bus.predictionStatus(prediction, 'queued');
 
     return runPrediction(prediction, this.deps, args.requestId);
+  }
+
+  async score(args: ScoreArgs): Promise<number> {
+    const inputs = await gatherInputs(args.stayId, args.task, args.cutoffTime);
+    if (inputs.used.length === 0) throw new Error('no inputs before this hour');
+    const { result } = await infer(
+      inputs,
+      args.task,
+      args.stayId,
+      false,
+      this.deps,
+      args.requestId,
+    );
+    return result.probability;
   }
 }
