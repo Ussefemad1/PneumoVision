@@ -2,7 +2,6 @@ import { EHR_VARIABLES, EHR_WINDOW_HOURS } from '@pneumovision/shared';
 import { Link } from 'react-router-dom';
 
 import { RiskBadge } from '../components/risk.jsx';
-import { CsvTemplateLink } from '../features/analyze/CsvTemplateLink.jsx';
 import { Card } from '../components/ui.jsx';
 
 /**
@@ -153,7 +152,6 @@ export function HelpPage() {
                 </li>
               ))}
             </ul>
-            <CsvTemplateLink className="mt-3" />
           </section>
         </div>
       </Card>
