@@ -177,6 +177,9 @@ export type AlertStatus = (typeof ALERT_STATUSES)[number];
 export const STAY_STATUSES = ['active', 'discharged', 'adhoc'] as const;
 export type StayStatus = (typeof STAY_STATUSES)[number];
 
+/** Ward given to a patient added without one (the add-patient form no longer asks). */
+export const DEFAULT_WARD = 'ICU';
+
 /** Ward label given to ad-hoc stays. */
 export const ADHOC_WARD = 'ADHOC';
 

@@ -3,7 +3,6 @@ import { useState } from 'react';
 import type { Role } from '@pneumovision/shared';
 import { Navigate, Outlet, Route, BrowserRouter, Routes, useSearchParams } from 'react-router-dom';
 
-import { AlertsPage } from '../pages/Alerts.jsx';
 import { AnalysesPage } from '../pages/Analyses.jsx';
 import { AnalyzePage } from '../pages/Analyze.jsx';
 import { DashboardPage } from '../pages/Dashboard.jsx';
@@ -46,7 +45,6 @@ export function App() {
                   <Route path="/stays/:stayId" element={<StayPage />} />
                   <Route path="/predictions/:predictionId" element={<PredictionReportPage />} />
                   <Route path="/patients" element={<PatientsPage />} />
-                  <Route path="/alerts" element={<AlertsPage />} />
                   <Route path="/replay" element={<ReplayPage />} />
                 </Route>
                 {/* Site administration: admins only. */}

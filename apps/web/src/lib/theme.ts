@@ -58,6 +58,12 @@ export function useTheme() {
   return { choice, setChoice };
 }
 
+/** The theme actually showing for a choice: 'system' resolves through the OS setting. */
+export function resolvedTheme(choice: ThemeChoice): 'light' | 'dark' {
+  if (choice !== 'system') return choice;
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+
 /** Applied before React mounts, so there is no flash of the wrong theme. */
 export function initTheme(): void {
   apply(readStored());

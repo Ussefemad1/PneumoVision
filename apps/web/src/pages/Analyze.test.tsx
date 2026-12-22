@@ -150,7 +150,6 @@ describe('AnalyzePage', () => {
 
   it('previews an EHR CSV with row-level errors and blocks submit', async () => {
     renderPage();
-    fireEvent.click(screen.getByRole('tab', { name: /upload csv/i }));
     const file = new File(['hour,Heart Rate\n-1,90\n0,abc\n'], 'ehr.csv', { type: 'text/csv' });
     fireEvent.change(screen.getByLabelText('EHR CSV file'), { target: { files: [file] } });
 
@@ -159,15 +158,5 @@ describe('AnalyzePage', () => {
     expect(errorRow).toBeInTheDocument();
     expect(within(preview).getByText('Line 3')).toBeInTheDocument();
     await waitFor(() => expect(runButton()).toBeDisabled());
-  });
-
-  it('loads a synthetic EHR preset into the grid', () => {
-    renderPage();
-    fireEvent.click(screen.getByRole('tab', { name: /examples/i }));
-    fireEvent.click(screen.getByRole('button', { name: /deteriorating/i }));
-
-    const grid = screen.getByRole('table', { name: /ehr grid/i });
-    expect(within(grid).getAllByRole('row').length).toBeGreaterThan(2);
-    expect(runButton()).toBeEnabled();
   });
 });

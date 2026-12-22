@@ -60,9 +60,12 @@ describe('two roles', () => {
     renderAs('doctor', '/users');
     expect(await screen.findByText('home page')).toBeInTheDocument();
     const nav = screen.getByRole('navigation', { name: 'Main' });
-    for (const label of ['Overview', 'Patients', 'Analyses', 'Alerts', 'New analysis']) {
+    for (const label of ['Overview', 'Patients', 'Analyses', 'New analysis']) {
       expect(within(nav).getByText(label)).toBeInTheDocument();
     }
+    // The alerts section is gone from the doctor portal.
+    expect(within(nav).queryByText('Alerts')).toBeNull();
+    expect(getData).not.toHaveBeenCalledWith('/alerts', expect.anything());
     expect(within(nav).queryByText('Users')).toBeNull();
     expect(within(nav).queryByText('Models')).toBeNull();
   });

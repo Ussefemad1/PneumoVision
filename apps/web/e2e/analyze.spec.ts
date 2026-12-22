@@ -57,10 +57,24 @@ async function attachXray(page: Page) {
   await expect(page.getByAltText('Chest X-ray preview')).toBeVisible();
 }
 
+/** A synthetic, worsening six-hour vitals CSV: vitals are uploaded as CSV only. */
+const DETERIORATING_CSV = [
+  'hour,Heart Rate,Respiratory rate,Oxygen saturation,Systolic blood pressure',
+  '-5,96,22,94,118',
+  '-4,102,24,93,112',
+  '-3,108,26,91,106',
+  '-2,114,28,90,100',
+  '-1,120,30,88,95',
+  '0,126,32,86,90',
+].join('\n');
+
 async function loadDeterioratingEhr(page: Page) {
-  await page.getByRole('tab', { name: 'Synthetic example' }).click();
-  await page.getByRole('button', { name: /^Deteriorating/ }).click();
-  await expect(page.getByRole('table', { name: 'EHR grid' })).toBeVisible();
+  await page.getByLabel('EHR CSV file').setInputFiles({
+    name: 'synthetic-deteriorating.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(DETERIORATING_CSV),
+  });
+  await expect(page.getByText('synthetic-deteriorating.csv')).toBeVisible();
 }
 
 async function runAndOpenReport(page: Page) {

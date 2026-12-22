@@ -9,6 +9,7 @@ import { serializePrediction } from '../../lib/serialize.js';
 import { requireRole } from '../../middleware/auth.js';
 import { ApiError } from '../../middleware/errorHandler.js';
 import { ALERT_DISPLAY_THRESHOLD } from '../../services/alertEngine.js';
+import { gatherInputs } from '../../services/predictionInputs.js';
 import type { PredictionService } from '../../services/predictionService.js';
 import { recordActivity } from '../activity/record.js';
 
@@ -36,6 +37,17 @@ export function predictionRoutes(service: PredictionService): Router {
       const cutoffTime = body.cutoffTime ? new Date(body.cutoffTime) : new Date();
       if (Number.isNaN(cutoffTime.getTime())) {
         throw ApiError.badRequest('INVALID_CUTOFF', 'cutoffTime is not a valid date');
+      }
+
+      // A run with nothing before the cut-off would score the model's prior
+      // alone and present it as this patient's risk, then alert and log on
+      // it. Refuse it before anything is stored.
+      const inputs = await gatherInputs(stayId, body.task, cutoffTime);
+      if (inputs.used.length === 0) {
+        throw ApiError.badRequest(
+          'NO_MODALITY',
+          `This patient has no ${body.task} inputs before the cut-off: nothing to analyze`,
+        );
       }
 
       const prediction = await service.request({

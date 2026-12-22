@@ -4,15 +4,14 @@ import type {
   Prediction,
   RiskTrajectory,
   StayDetail,
-  Task,
   VitalsPoint,
 } from '@pneumovision/shared';
 import { EHR_CONTINUOUS_VARIABLES } from '@pneumovision/shared';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 
-import { apiErrorMessage, getData, postData } from '../lib/api.js';
+import { apiErrorMessage, getData } from '../lib/api.js';
 import { cn } from '../lib/cn.js';
 import { shortDateTime } from '../lib/format.js';
 import { getSocket } from '../lib/socket.js';
@@ -24,15 +23,7 @@ import {
 } from '../components/charts.jsx';
 import { NoteReader } from '../components/NoteReader.jsx';
 import { ModalityBadges, RiskBadge, RiskGauge } from '../components/risk.jsx';
-import {
-  Button,
-  Card,
-  EmptyState,
-  ErrorState,
-  Field,
-  Skeleton,
-  SkeletonRows,
-} from '../components/ui.jsx';
+import { Card, EmptyState, ErrorState, Field, Skeleton, SkeletonRows } from '../components/ui.jsx';
 
 const TABS = ['overview', 'vitals', 'imaging', 'notes', 'predictions'] as const;
 type Tab = (typeof TABS)[number];
@@ -138,10 +129,12 @@ function StayHeader({ stay }: { stay: StayDetail }) {
               {adhoc ? 'Analysis' : stay.status}
             </span>
           </div>
+          {stay.patient.name && (
+            <p className="mt-0.5 text-[15px] font-medium text-ink">{stay.patient.name}</p>
+          )}
           {!adhoc && (
             <p className="mt-0.5 text-sm text-ink-muted">
-              {demographics}
-              {stay.ward} · bed {stay.bedLabel}
+              {demographics}bed {stay.bedLabel}
             </p>
           )}
         </div>
@@ -155,11 +148,6 @@ function StayHeader({ stay }: { stay: StayDetail }) {
 
         <dl className="flex w-full flex-wrap items-start gap-6">
           <Field label={adhoc ? 'Created' : 'Admitted'}>{shortDateTime(stay.admittedAt)}</Field>
-          {!adhoc && (
-            <Field label="Open alerts">
-              <span className="tnum">{stay.openAlertCount}</span>
-            </Field>
-          )}
           <div>
             <dt className="eyebrow">{adhoc ? 'Inputs' : 'Modalities'}</dt>
             <dd className="mt-1">
@@ -175,10 +163,6 @@ function StayHeader({ stay }: { stay: StayDetail }) {
 // ── Overview ────────────────────────────────────────────────────────────────
 
 function OverviewTab({ stay }: { stay: StayDetail }) {
-  const queryClient = useQueryClient();
-  const [cutoff, setCutoff] = useState('');
-  const [runError, setRunError] = useState<string | null>(null);
-
   const mortalityTrajectory = useQuery({
     queryKey: ['trajectory', stay.id, 'mortality'],
     queryFn: () =>
@@ -188,21 +172,6 @@ function OverviewTab({ stay }: { stay: StayDetail }) {
     queryKey: ['trajectory', stay.id, 'pneumonia'],
     queryFn: () =>
       getData<RiskTrajectory>(`/stays/${stay.id}/risk-trajectory`, { task: 'pneumonia' }),
-  });
-
-  const runPrediction = useMutation({
-    mutationFn: (task: Task) =>
-      postData<Prediction>(`/stays/${stay.id}/predictions`, {
-        task,
-        ...(cutoff ? { cutoffTime: new Date(cutoff).toISOString() } : {}),
-      }),
-    onSuccess: () => {
-      setRunError(null);
-      void queryClient.invalidateQueries({ queryKey: ['trajectory', stay.id] });
-      void queryClient.invalidateQueries({ queryKey: ['stay', stay.id] });
-      void queryClient.invalidateQueries({ queryKey: ['predictions', stay.id] });
-    },
-    onError: (err) => setRunError(apiErrorMessage(err, 'Could not run the prediction')),
   });
 
   return (
@@ -224,45 +193,6 @@ function OverviewTab({ stay }: { stay: StayDetail }) {
             />
           </Card>
         </div>
-
-        <Card title="Run a prediction">
-          <label htmlFor="cutoff" className="eyebrow mb-1.5 block">
-            Cut-off time
-          </label>
-          <input
-            id="cutoff"
-            type="datetime-local"
-            value={cutoff}
-            onChange={(e) => setCutoff(e.target.value)}
-            className="field-input w-full text-sm"
-          />
-
-          <div className="mt-3 flex gap-2">
-            <Button
-              variant="primary"
-              size="sm"
-              className="flex-1"
-              disabled={runPrediction.isPending}
-              onClick={() => runPrediction.mutate('mortality')}
-            >
-              {runPrediction.isPending ? 'Running…' : 'Run mortality'}
-            </Button>
-            <Button
-              size="sm"
-              className="flex-1"
-              disabled={runPrediction.isPending}
-              onClick={() => runPrediction.mutate('pneumonia')}
-            >
-              Run pneumonia
-            </Button>
-          </div>
-
-          {runError && (
-            <p role="alert" className="note-critical mt-3 px-3 py-2 text-xs">
-              {runError}
-            </p>
-          )}
-        </Card>
       </div>
 
       <Card title="Risk trajectory">
@@ -600,13 +530,70 @@ function NotesTab({ stayId }: { stayId: string }) {
   );
 }
 
-// ── Predictions ─────────────────────────────────────────────────────────────
+// ── Analyses: history and comparison ─────────────────────────────────────────
+
+/** How a run moved against the previous completed run of the same task. */
+function changeFrom(current: number, previous: number | null) {
+  if (previous === null) return { kind: 'first' as const, points: 0 };
+  const points = (current - previous) * 100;
+  if (Math.abs(points) < 0.05) return { kind: 'same' as const, points: 0 };
+  return { kind: points > 0 ? ('up' as const) : ('down' as const), points };
+}
+
+function ChangeCell({ change }: { change: ReturnType<typeof changeFrom> | null }) {
+  if (!change) return <span className="text-xs text-ink-muted">N/A</span>;
+  if (change.kind === 'first')
+    return <span className="text-xs text-ink-muted">First analysis</span>;
+  if (change.kind === 'same') {
+    return (
+      <span className="text-xs text-ink-secondary">
+        <span aria-hidden="true">= </span>No change
+      </span>
+    );
+  }
+  const up = change.kind === 'up';
+  return (
+    <span
+      className={cn(
+        'tnum inline-flex items-center gap-1 text-xs font-semibold',
+        up ? 'text-status-ink-critical' : 'text-status-ink-good',
+      )}
+    >
+      <span aria-hidden="true">{up ? '▲' : '▼'}</span>
+      {up ? 'Up' : 'Down'} {Math.abs(change.points).toFixed(1)} pts
+    </span>
+  );
+}
 
 function PredictionsTab({ stayId }: { stayId: string }) {
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['predictions', stayId],
     queryFn: () => getData<Prediction[]>(`/stays/${stayId}/predictions`),
   });
+
+  // Oldest first per task, so each completed run can be compared with the one before it.
+  const { changes, mortality, pneumonia } = useMemo(() => {
+    const done = (data ?? [])
+      .filter((p) => p.status === 'done' && p.result)
+      .slice()
+      .sort((a, b) => new Date(a.cutoffTime).getTime() - new Date(b.cutoffTime).getTime());
+    const map = new Map<string, ReturnType<typeof changeFrom>>();
+    const last: Record<string, number | null> = { mortality: null, pneumonia: null };
+    for (const p of done) {
+      const value = p.result!.probability;
+      map.set(p.id, changeFrom(value, last[p.task] ?? null));
+      last[p.task] = value;
+    }
+    const points = (task: string) =>
+      done
+        .filter((p) => p.task === task)
+        .map((p) => ({
+          predictionId: p.id,
+          cutoffTime: p.cutoffTime,
+          probability: p.result!.probability,
+        }));
+    return { changes: map, mortality: points('mortality'), pneumonia: points('pneumonia') };
+  }, [data]);
 
   if (isLoading) return <SkeletonRows rows={6} />;
   if (error) return <ErrorState message={apiErrorMessage(error)} onRetry={() => void refetch()} />;
@@ -623,59 +610,87 @@ function PredictionsTab({ stayId }: { stayId: string }) {
   }
 
   return (
-    <Card bodyClassName="p-0">
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[720px] text-sm">
-          <thead>
-            <tr className="table-head">
-              <th>Date</th>
-              <th>Task</th>
-              <th>Risk</th>
-              <th>Status</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {data.map((prediction) => (
-              <tr
-                key={prediction.id}
-                className="border-b border-hairline last:border-0 hover:bg-softer"
-              >
-                <td className="px-4 py-2 text-ink-secondary">
-                  {shortDateTime(prediction.cutoffTime)}
-                </td>
-                <td className="px-4 py-2 capitalize text-ink-secondary">{prediction.task}</td>
-                <td className="px-4 py-2">
-                  <RiskBadge probability={prediction.result?.probability ?? null} />
-                </td>
-                <td className="px-4 py-2">
-                  <span
-                    className={cn(
-                      'rounded-full px-2 py-0.5 text-xs font-medium',
-                      prediction.status === 'done' && 'chip-low',
-                      prediction.status === 'failed' && 'chip-critical',
-                      (prediction.status === 'queued' || prediction.status === 'running') &&
-                        'bg-surface-3 text-ink-secondary',
-                    )}
-                  >
-                    {prediction.status}
-                  </span>
-                </td>
-                <td className="px-4 py-2 text-right">
-                  {prediction.status === 'done' && (
-                    <Link
-                      to={`/predictions/${prediction.id}`}
-                      className="text-xs font-medium text-accent-ink hover:underline"
-                    >
-                      Result →
-                    </Link>
-                  )}
-                </td>
+    <div className="flex flex-col gap-4">
+      {mortality.length + pneumonia.length > 1 && (
+        <Card
+          title="Comparison over time"
+          subtitle="Every completed analysis for this patient, by task."
+        >
+          <RiskTrajectoryChart mortality={mortality} pneumonia={pneumonia} />
+        </Card>
+      )}
+
+      <Card bodyClassName="p-0">
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[820px] text-sm">
+            <thead>
+              <tr className="table-head">
+                <th>Date</th>
+                <th>Task</th>
+                <th>Risk</th>
+                <th>Change from previous</th>
+                <th>Inputs used</th>
+                <th>Status</th>
+                <th />
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </Card>
+            </thead>
+            <tbody>
+              {data.map((prediction) => {
+                const used = new Set(prediction.inputsUsed);
+                return (
+                  <tr
+                    key={prediction.id}
+                    className="border-b border-hairline last:border-0 hover:bg-softer"
+                  >
+                    <td className="px-4 py-2 text-ink-secondary">
+                      {shortDateTime(prediction.cutoffTime)}
+                    </td>
+                    <td className="px-4 py-2 capitalize text-ink-secondary">{prediction.task}</td>
+                    <td className="px-4 py-2">
+                      <RiskBadge probability={prediction.result?.probability ?? null} />
+                    </td>
+                    <td className="px-4 py-2">
+                      <ChangeCell change={changes.get(prediction.id) ?? null} />
+                    </td>
+                    <td className="px-4 py-2">
+                      <ModalityBadges
+                        availability={{
+                          ehr: used.has('ehr'),
+                          cxr: used.has('cxr'),
+                          notes: used.has('rr') || used.has('dn'),
+                        }}
+                      />
+                    </td>
+                    <td className="px-4 py-2">
+                      <span
+                        className={cn(
+                          'rounded-full px-2 py-0.5 text-xs font-medium',
+                          prediction.status === 'done' && 'chip-low',
+                          prediction.status === 'failed' && 'chip-critical',
+                          (prediction.status === 'queued' || prediction.status === 'running') &&
+                            'bg-surface-3 text-ink-secondary',
+                        )}
+                      >
+                        {prediction.status}
+                      </span>
+                    </td>
+                    <td className="px-4 py-2 text-right">
+                      {prediction.status === 'done' && (
+                        <Link
+                          to={`/predictions/${prediction.id}`}
+                          className="text-xs font-medium text-accent-ink hover:underline"
+                        >
+                          Result →
+                        </Link>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+    </div>
   );
 }

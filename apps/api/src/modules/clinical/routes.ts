@@ -4,6 +4,7 @@ import { stat } from 'node:fs/promises';
 import {
   CLINICAL_ROLES,
   createPatientRequest,
+  DEFAULT_WARD,
   paginationQuery,
   vitalsQuery,
   type CreatedPatient,
@@ -97,10 +98,12 @@ export function clinicalRoutes(env: Env, imageUrlFor: (id: string) => string): R
       const me = new Types.ObjectId(req.user!.id);
       const patient = await createAdhocPatient(me);
       patient.demographics = { age: input.age, sex: input.sex };
+      patient.name = input.name ?? null;
       await patient.save();
+      const ward = input.ward ?? DEFAULT_WARD;
       const stay = await StayModel.create({
         patientId: patient._id,
-        ward: input.ward,
+        ward,
         bedLabel: input.bedLabel,
         admittedAt: new Date(),
         status: 'active',
@@ -110,7 +113,7 @@ export function clinicalRoutes(env: Env, imageUrlFor: (id: string) => string): R
       await recordActivity(
         req.user,
         'patient.create',
-        `Added patient ${patient.pseudoId} (${input.ward} · ${input.bedLabel})`,
+        `Added patient ${patient.pseudoId} (bed ${input.bedLabel})`,
       );
       const body: CreatedPatient = { stayId: String(stay._id), pseudoId: patient.pseudoId };
       res.status(201);

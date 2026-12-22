@@ -30,6 +30,7 @@ export function serializePatient(doc: Lean): Patient {
   return {
     id: id(doc._id),
     pseudoId: String(doc.pseudoId),
+    name: typeof doc.name === 'string' && doc.name ? doc.name : null,
     demographics: demographics ? { age: demographics.age, sex: demographics.sex } : null,
     createdAt: iso(doc.createdAt),
   };

@@ -774,6 +774,28 @@ describe('POST /stays/:id/predictions', () => {
     expect(cxr.sha256).toBe(sha256(png));
     expect(Buffer.from(cxr.dataB64!, 'base64').equals(png)).toBe(true);
   });
+
+  it('refuses a run with no inputs before the cut-off instead of scoring nothing', async () => {
+    const stay = await StayModel.create({
+      patientId: new mongoose.Types.ObjectId(),
+      ward: 'MICU',
+      bedLabel: 'M-04',
+      admittedAt: new Date(Date.now() - 86_400_000),
+      availability: { ehr: false, cxr: false, notes: false },
+      doctorId,
+    });
+    const before = received.length;
+
+    const res = await request(app)
+      .post(`/api/v1/stays/${String(stay._id)}/predictions`)
+      .set('Cookie', cookie)
+      .send({ task: 'mortality' });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('NO_MODALITY');
+    expect(received.length).toBe(before);
+    expect(await PredictionModel.countDocuments({ stayId: stay._id })).toBe(0);
+  });
 });
 
 // ── Realtime ──────────────────────────────────────────────────────────────────

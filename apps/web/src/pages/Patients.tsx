@@ -16,17 +16,24 @@ import {
   SkeletonRows,
 } from '../components/ui.jsx';
 
+type SearchBy = 'id' | 'bed';
+
+const SEARCH_OPTIONS: { value: SearchBy; label: string }[] = [
+  { value: 'id', label: 'ID' },
+  { value: 'bed', label: 'Bed' },
+];
+
 /**
  * Every stay, as a roster rather than a triage board.
  *
  * Deliberately the same query key and fetcher as the ward dashboard
- * (`['dashboard', { ward }]` → `/dashboard/ward`), so the two share a cache
- * entry and this page costs no extra request and no new endpoint. The
+ * (`['dashboard', { ward: '' }]` → `/dashboard/ward`), so the two share a
+ * cache entry and this page costs no extra request and no new endpoint. The
  * dashboard sorts by risk to answer "who needs me now?"; this one sorts by
  * patient id and adds search, to answer "where is this patient?".
  */
 export function PatientsPage() {
-  const [ward, setWard] = useState<string>('');
+  const [searchBy, setSearchBy] = useState<SearchBy>('id');
   const [query, setQuery] = useState('');
   const [params, setParams] = useSearchParams();
   const adding = params.get('add') === '1';
@@ -38,8 +45,8 @@ export function PatientsPage() {
   };
 
   const { data, isLoading, error, refetch } = useQuery({
-    queryKey: ['dashboard', { ward }],
-    queryFn: () => getData<WardDashboard>('/dashboard/ward', ward ? { ward } : undefined),
+    queryKey: ['dashboard', { ward: '' }],
+    queryFn: () => getData<WardDashboard>('/dashboard/ward'),
     refetchInterval: 20_000,
   });
 
@@ -47,15 +54,12 @@ export function PatientsPage() {
   const needle = query.trim().toLowerCase();
   const rows = all
     .filter((r) =>
-      needle === '' ? true : `${r.pseudoId} ${r.ward} ${r.bedLabel}`.toLowerCase().includes(needle),
+      needle === ''
+        ? true
+        : (searchBy === 'id' ? r.pseudoId : r.bedLabel).toLowerCase().includes(needle),
     )
     .slice()
     .sort((a, b) => a.pseudoId.localeCompare(b.pseudoId));
-
-  const wardOptions = [
-    { value: '', label: 'All wards' },
-    ...(data?.wards ?? []).map((w) => ({ value: w, label: w })),
-  ];
 
   return (
     <div className="flex flex-col gap-[22px]">
@@ -80,17 +84,17 @@ export function PatientsPage() {
       <Card bodyClassName="p-0">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline px-5 py-4">
           <Segmented
-            value={ward}
-            onChange={setWard}
-            options={wardOptions}
-            ariaLabel="Filter by ward"
+            value={searchBy}
+            onChange={setSearchBy}
+            options={SEARCH_OPTIONS}
+            ariaLabel="Search by"
           />
           <label className="field-input flex min-w-[240px] items-center gap-2 text-sm">
             <Icon name="search" size={16} className="flex-none text-ink-secondary" />
             <input
               type="search"
-              aria-label="Search patients"
-              placeholder="Search ID, ward or bed"
+              aria-label={searchBy === 'id' ? 'Search by patient ID' : 'Search by bed number'}
+              placeholder={searchBy === 'id' ? 'Search by patient ID' : 'Search by bed number'}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               className="w-full border-0 bg-transparent p-0 text-ink outline-none"
@@ -110,19 +114,21 @@ export function PatientsPage() {
             title={all.length ? 'No patients match this search' : 'No patients yet'}
             description={
               all.length
-                ? 'Try a different id, ward or bed.'
+                ? `Try a different ${searchBy === 'id' ? 'patient ID' : 'bed number'}.`
                 : 'Add a patient, then run analyses on them from their page.'
             }
           />
         ) : (
           <div className="w-full min-w-0 overflow-x-auto">
-            <table className="w-full min-w-[840px] text-sm">
+            <table className="w-full min-w-[960px] text-sm">
               <thead>
                 <tr className="table-head">
                   {[
                     'Patient',
-                    'Age · Sex',
-                    'Current stay',
+                    'Name',
+                    'Age',
+                    'Sex',
+                    'Bed',
                     'Mortality',
                     'Pneumonia',
                     'Sources',
@@ -144,13 +150,12 @@ export function PatientsPage() {
                         {row.pseudoId}
                       </Link>
                     </td>
-                    <td className="px-3.5 py-3 text-ink-secondary">
-                      {row.age} · {row.sex}
+                    <td className="px-3.5 py-3 text-ink">
+                      {row.name ?? <span className="text-ink-muted">Not recorded</span>}
                     </td>
-                    <td className="px-3.5 py-3 text-ink-secondary">
-                      {row.ward}
-                      <span className="text-ink-muted"> · bed {row.bedLabel}</span>
-                    </td>
+                    <td className="tnum px-3.5 py-3 text-ink-secondary">{row.age}</td>
+                    <td className="px-3.5 py-3 text-ink-secondary">{row.sex}</td>
+                    <td className="px-3.5 py-3 text-ink-secondary">{row.bedLabel}</td>
                     <td className="px-3.5 py-3">
                       <RiskBadge probability={row.mortality} />
                     </td>
@@ -186,9 +191,9 @@ export function PatientsPage() {
 function AddPatient({ onCancel }: { onCancel: () => void }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const [name, setName] = useState('');
   const [age, setAge] = useState('');
   const [sex, setSex] = useState<'M' | 'F' | ''>('');
-  const [ward, setWard] = useState('');
   const [bed, setBed] = useState('');
   const create = useMutation({
     mutationFn: (body: CreatePatientRequest) => postData<CreatedPatient>('/patients', body),
@@ -200,18 +205,26 @@ function AddPatient({ onCancel }: { onCancel: () => void }) {
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
     if (sex === '') return;
-    create.mutate({ age: Number(age), sex, ward: ward.trim(), bedLabel: bed.trim() });
+    create.mutate({ name: name.trim(), age: Number(age), sex, bedLabel: bed.trim() });
   };
   const label = 'flex flex-col gap-1.5 text-[13px] font-semibold text-ink';
   return (
-    <Card
-      title="Add patient"
-      subtitle="An anonymous patient id is generated. Do not enter names or record numbers."
-    >
+    <Card title="Add patient" subtitle="A patient ID is generated alongside the name you enter.">
       <form
         onSubmit={onSubmit}
-        className="grid items-end gap-3.5 sm:grid-cols-2 lg:grid-cols-[110px_130px_minmax(0,1fr)_140px_auto]"
+        className="grid items-end gap-3.5 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_110px_130px_140px_auto]"
       >
+        <label className={label}>
+          Name
+          <input
+            required
+            maxLength={80}
+            autoComplete="off"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            className="field-input w-full font-normal"
+          />
+        </label>
         <label className={label}>
           Age
           <input
@@ -238,17 +251,6 @@ function AddPatient({ onCancel }: { onCancel: () => void }) {
             <option value="F">Female</option>
             <option value="M">Male</option>
           </select>
-        </label>
-        <label className={label}>
-          Ward
-          <input
-            required
-            maxLength={40}
-            placeholder="ICU-A"
-            value={ward}
-            onChange={(e) => setWard(e.target.value)}
-            className="field-input w-full font-normal"
-          />
         </label>
         <label className={label}>
           Bed

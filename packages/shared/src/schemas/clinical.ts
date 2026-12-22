@@ -89,9 +89,13 @@ export const demographics = z.object({
 });
 export type Demographics = z.infer<typeof demographics>;
 
+/** A patient's display name, entered by their doctor. Optional: older records have none. */
+export const patientName = z.string().trim().min(1).max(80);
+
 export const patient = z.object({
   id: objectId,
   pseudoId,
+  name: patientName.nullable(),
   /** Null for ad-hoc Analyze patients: nothing is known, and nothing is invented. */
   demographics: demographics.nullable(),
   createdAt: isoDateTime,
@@ -230,12 +234,16 @@ export type AlertsQuery = z.infer<typeof alertsQuery>;
 
 // ── Adding a patient (doctor) ───────────────────────────────────────────────
 
-/** A doctor admits a patient; the id is generated, nothing identifying is asked. */
+/**
+ * A doctor admits a patient: a pseudonymous id is generated alongside the
+ * name they enter. The ward is no longer asked; it defaults to DEFAULT_WARD.
+ */
 export const createPatientRequest = z
   .object({
+    name: patientName.optional(),
     age: z.number().int().min(0).max(120),
     sex: z.enum(['M', 'F']),
-    ward: z.string().trim().min(1).max(40),
+    ward: z.string().trim().min(1).max(40).optional(),
     bedLabel: z.string().trim().min(1).max(20),
   })
   .strict();

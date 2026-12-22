@@ -1,8 +1,8 @@
 import { Schema, model, type HydratedDocument, type InferSchemaType } from 'mongoose';
 
 /**
- * Pseudonymous patient record. Real identifiers never enter the system — the
- * `pseudoId` (PV-000123) is the only handle clinicians see.
+ * Patient record. The `pseudoId` (PV-000123) is the stable handle; `name` is
+ * an optional display name the treating doctor enters when adding them.
  *
  * TODO(phase-4): replace `demographics` with `demographicsEnc`, an AES-256-GCM
  * envelope carrying { age, sex } plus the key version. Plain for the demo so
@@ -28,6 +28,9 @@ const patientSchema = new Schema(
       ),
       default: null,
     },
+    // Entered by the doctor who adds the patient. Null on older records and
+    // on ad-hoc Analyze patients.
+    name: { type: String, trim: true, maxlength: 80, default: null },
     createdBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
   },
   { timestamps: true, strict: 'throw' },

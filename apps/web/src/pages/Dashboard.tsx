@@ -5,27 +5,27 @@ import { Link } from 'react-router-dom';
 
 import { apiErrorMessage, getData } from '../lib/api.js';
 import { cn } from '../lib/cn.js';
-import { percent, relativeTime } from '../lib/format.js';
+import { percent, shortDateTime } from '../lib/format.js';
 
-import { ModalityBadges, RiskBadge, Sparkline } from '../components/risk.jsx';
-import { Card, EmptyState, ErrorState, Kpi, Segmented, SkeletonRows } from '../components/ui.jsx';
+import { ModalityBadges, RiskBadge } from '../components/risk.jsx';
+import { Card, EmptyState, ErrorState, Kpi, SkeletonRows } from '../components/ui.jsx';
 
 /**
- * P4: ward dashboard — every active stay, highest risk first.
+ * P4: ward dashboard, every active stay, highest risk first.
  *
  * This is the landing page, so it has to answer "who needs me now?" in one
- * glance: risk, trend, what evidence exists, and how many alerts are open.
+ * glance: risk, what evidence exists, and when it was last scored.
  *
  * Every KPI is derived from the rows this page already loads. None of them
- * costs a request — if a number needed one, the card would not be here.
+ * costs a request; if a number needed one, the card would not be here.
  */
 export function DashboardPage() {
-  const [ward, setWard] = useState<string>('');
   const [minRisk, setMinRisk] = useState<number>(0);
 
+  // Same key as the Patients page and the patient picker: one cache entry.
   const { data, isLoading, error, refetch } = useQuery({
-    queryKey: ['dashboard', { ward }],
-    queryFn: () => getData<WardDashboard>('/dashboard/ward', ward ? { ward } : undefined),
+    queryKey: ['dashboard', { ward: '' }],
+    queryFn: () => getData<WardDashboard>('/dashboard/ward'),
     refetchInterval: 20_000,
   });
 
@@ -33,15 +33,9 @@ export function DashboardPage() {
   const rows = all.filter((r) => (r.mortality ?? 0) >= minRisk);
 
   const atRisk = all.filter((r) => (r.mortality ?? 0) >= 0.5 || (r.pneumonia ?? 0) >= 0.5).length;
-  const openAlerts = all.reduce((sum, r) => sum + r.openAlerts, 0);
   const complete = all.filter(
     (r) => r.availability.ehr && r.availability.cxr && r.availability.notes,
   ).length;
-
-  const wardOptions = [
-    { value: '', label: 'All wards' },
-    ...(data?.wards ?? []).map((w) => ({ value: w, label: w })),
-  ];
 
   return (
     <div className="flex flex-col gap-[22px]">
@@ -54,13 +48,8 @@ export function DashboardPage() {
 
       {!isLoading && !error && all.length > 0 && (
         <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4">
-          <Kpi
-            label="Patients monitored"
-            value={all.length}
-            hint={`${data?.wards.length ?? 0} wards`}
-          />
+          <Kpi label="Patients monitored" value={all.length} hint="Active stays" />
           <Kpi label="At risk" value={atRisk} hint="Either task at 50% or above" />
-          <Kpi label="Open alerts" value={openAlerts} hint="Across all shown stays" />
           <Kpi
             label="Complete inputs"
             value={`${complete} of ${all.length}`}
@@ -70,13 +59,7 @@ export function DashboardPage() {
       )}
 
       <Card bodyClassName="p-0">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline px-5 py-4">
-          <Segmented
-            value={ward}
-            onChange={setWard}
-            options={wardOptions}
-            ariaLabel="Filter by ward"
-          />
+        <div className="flex flex-wrap items-center justify-end gap-3 border-b border-hairline px-5 py-4">
           <select
             value={minRisk}
             onChange={(e) => setMinRisk(Number(e.target.value))}
@@ -108,21 +91,14 @@ export function DashboardPage() {
           />
         ) : (
           <div className="w-full min-w-0 overflow-x-auto">
-            <table className="w-full min-w-[880px] text-sm">
+            <table className="w-full min-w-[760px] text-sm">
               <thead>
                 <tr className="table-head">
-                  {[
-                    'Patient',
-                    'Ward / bed',
-                    'Mortality',
-                    'Trend',
-                    'Pneumonia',
-                    'Modalities',
-                    'Alerts',
-                    'Scored',
-                  ].map((heading) => (
-                    <th key={heading}>{heading}</th>
-                  ))}
+                  {['Patient', 'Bed', 'Mortality', 'Pneumonia', 'Modalities', 'Time stamp'].map(
+                    (heading) => (
+                      <th key={heading}>{heading}</th>
+                    ),
+                  )}
                 </tr>
               </thead>
               <tbody>
@@ -136,21 +112,13 @@ export function DashboardPage() {
                         {row.pseudoId}
                       </Link>
                       <div className="text-xs text-ink-secondary">
+                        {row.name ? `${row.name} · ` : ''}
                         {row.age}y · {row.sex}
                       </div>
                     </td>
-                    <td className="px-3.5 py-3 text-ink-secondary">
-                      {row.ward}
-                      <span className="text-ink-muted"> · {row.bedLabel}</span>
-                    </td>
+                    <td className="px-3.5 py-3 text-ink-secondary">{row.bedLabel}</td>
                     <td className="px-3.5 py-3">
                       <RiskBadge probability={row.mortality} />
-                    </td>
-                    <td className="px-3.5 py-3">
-                      <Sparkline
-                        values={row.sparkline}
-                        ariaLabel={`Mortality trend for ${row.pseudoId}, latest ${percent(row.mortality)}`}
-                      />
                     </td>
                     <td
                       className={cn(
@@ -163,21 +131,8 @@ export function DashboardPage() {
                     <td className="px-3.5 py-3">
                       <ModalityBadges availability={row.availability} />
                     </td>
-                    <td className="px-3.5 py-3">
-                      {row.openAlerts > 0 ? (
-                        <Link
-                          to={`/alerts?stayId=${row.stayId}`}
-                          className="chip-critical tnum inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold"
-                        >
-                          <span aria-hidden="true">■</span>
-                          {row.openAlerts}
-                        </Link>
-                      ) : (
-                        <span className="text-xs text-ink-muted">None</span>
-                      )}
-                    </td>
                     <td className="whitespace-nowrap px-3.5 py-3 pr-5 text-xs text-ink-secondary">
-                      {relativeTime(row.lastScoredAt)}
+                      {row.lastScoredAt ? shortDateTime(row.lastScoredAt) : 'Not scored yet'}
                     </td>
                   </tr>
                 ))}

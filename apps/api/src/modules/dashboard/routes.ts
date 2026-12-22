@@ -71,6 +71,7 @@ export function dashboardRoutes(): Router {
         return {
           stayId: key,
           pseudoId: patient?.pseudoId ?? 'unknown',
+          name: patient?.name ?? null,
           ward: stay.ward,
           bedLabel: stay.bedLabel,
           age: patient?.demographics?.age ?? 0,

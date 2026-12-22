@@ -1,10 +1,8 @@
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useRef, type RefObject } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
 
-import { getData } from '../lib/api.js';
 import { cn } from '../lib/cn.js';
-import { useTheme, type ThemeChoice } from '../lib/theme.js';
+import { resolvedTheme, useTheme } from '../lib/theme.js';
 import { Icon, type IconName } from '../components/icons.jsx';
 import { LogoMark, Wordmark } from '../components/Logo.jsx';
 import { useAuth } from './auth.jsx';
@@ -25,7 +23,6 @@ const DOCTOR_NAV: NavItem[] = [
   { to: '/', label: 'Overview', icon: 'grid', end: true },
   { to: '/patients', label: 'Patients', icon: 'users' },
   { to: '/analyze', label: 'Analyses', icon: 'history' },
-  { to: '/alerts', label: 'Alerts', icon: 'bell' },
 ];
 
 /** An admin's workspace: accounts, oversight, the activity log. No patient data. */
@@ -41,7 +38,6 @@ const PAGE_TITLES: [RegExp, string][] = [
   [/^\/patients/, 'Patients'],
   [/^\/analyze\/new/, 'New analysis'],
   [/^\/analyze/, 'Analyses'],
-  [/^\/alerts/, 'Alerts'],
   [/^\/users/, 'Users'],
   [/^\/activity/, 'Activity log'],
   [/^\/replay/, 'ICU Replay'],
@@ -93,13 +89,6 @@ export function Layout() {
   const navigate = useNavigate();
   const isDoctor = user?.role === 'doctor';
   const nav = isDoctor ? DOCTOR_NAV : ADMIN_NAV;
-  const { data: openAlerts } = useQuery({
-    queryKey: ['alerts', { status: 'open' }],
-    queryFn: () => getData<unknown[]>('/alerts', { status: 'open' }),
-    refetchInterval: 30_000,
-    enabled: isDoctor,
-  });
-  const alertCount = openAlerts?.length ?? 0;
   const mainRef = useRef<HTMLElement>(null);
   useRouteAnnouncement(mainRef);
 
@@ -166,11 +155,6 @@ export function Layout() {
             <NavLink key={item.to} to={item.to} end={item.end ?? false} className={navClass}>
               <Icon name={item.icon} />
               <span className="min-[900px]:flex-1">{item.label}</span>
-              {item.to === '/alerts' && alertCount > 0 && (
-                <span className="tnum flex h-5 min-w-[22px] items-center justify-center rounded-full bg-status-critical px-1.5 text-xs font-bold text-white">
-                  {alertCount}
-                </span>
-              )}
             </NavLink>
           ))}
         </div>
@@ -192,6 +176,8 @@ export function Layout() {
             </NavLink>
           </div>
         )}
+
+        <ThemeToggle className="min-[900px]:mt-1" />
 
         <UserCard
           name={user?.name}
@@ -216,10 +202,10 @@ export function Layout() {
 }
 
 /**
- * User card plus the theme popover.
+ * The signed-in user and sign out. Nothing opens from here: the full name
+ * shows on hover (and to screen readers) because the card truncates it.
  *
- * Sign out is its own always-visible icon button, never inside the popover:
- * app/auth.test.tsx clicks it directly without opening any menu.
+ * Sign out is an always-visible icon button: app/auth.test.tsx clicks it.
  */
 function UserCard({
   name,
@@ -232,104 +218,79 @@ function UserCard({
   onSignOut: () => void;
   className?: string | undefined;
 }) {
-  const [open, setOpen] = useState(false);
-  const wrap = useRef<HTMLDivElement>(null);
-
-  // Plain document listeners: no ResizeObserver, IntersectionObserver,
-  // <dialog> or the Popover API, none of which exist in jsdom — and
-  // auth.test.tsx mounts this whole shell.
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      if (!wrap.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
-    };
-    document.addEventListener('mousedown', onDown);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDown);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open]);
-
   return (
-    <div ref={wrap} className={cn('relative', className)}>
-      {open && (
-        <div className="card absolute right-0 top-full z-20 mt-2 w-60 p-3 min-[900px]:bottom-full min-[900px]:left-0 min-[900px]:top-auto min-[900px]:mb-2 min-[900px]:w-auto">
-          <ThemeChoices />
-        </div>
+    <div
+      className={cn(
+        'flex items-center gap-1.5 rounded-xl border border-white/[0.14] p-1.5',
+        className,
       )}
-      <div className="flex items-center gap-1.5 rounded-xl border border-white/[0.14] p-1.5">
-        <button
-          onClick={() => setOpen((v) => !v)}
-          aria-expanded={open}
-          className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-1 py-0.5 text-left transition hover:bg-sidebar-active"
+    >
+      <div className="group relative flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-1 py-0.5">
+        <span
+          aria-hidden="true"
+          className="grid h-[34px] w-[34px] flex-none place-items-center rounded-full bg-sidebar-active text-[13px] font-semibold text-sidebar-ink"
         >
+          {initials(name)}
+        </span>
+        <span className="hidden min-w-0 min-[900px]:block">
+          <span className="block truncate text-[13px] font-semibold text-sidebar-ink">{name}</span>
+          <span className="block truncate text-xs capitalize text-sidebar-muted">{role}</span>
+        </span>
+        {name && (
           <span
-            aria-hidden="true"
-            className="grid h-[34px] w-[34px] flex-none place-items-center rounded-full bg-sidebar-active text-[13px] font-semibold text-sidebar-ink"
+            role="tooltip"
+            className="pointer-events-none absolute bottom-full left-0 z-20 mb-2 hidden max-w-[260px] whitespace-normal break-words rounded-lg bg-surface-1 px-3 py-2 text-[13px] font-semibold text-ink shadow-card group-hover:block"
           >
-            {initials(name)}
+            {name}
           </span>
-          <span className="hidden min-w-0 min-[900px]:block">
-            <span className="block truncate text-[13px] font-semibold text-sidebar-ink">
-              {name}
-            </span>
-            <span className="block truncate text-xs capitalize text-sidebar-muted">{role}</span>
-          </span>
-          <Icon
-            name="up"
-            size={16}
-            className="hidden flex-none text-sidebar-muted min-[900px]:block"
-          />
-        </button>
-        {/* No navigate here: RequireAuth redirects once the session is cleared. */}
-        <button
-          aria-label="Sign out"
-          onClick={onSignOut}
-          className="grid h-9 w-9 flex-none place-items-center rounded-lg text-sidebar-muted transition hover:bg-sidebar-active hover:text-sidebar-ink"
-        >
-          <Icon name="out" />
-        </button>
+        )}
       </div>
+      {/* No navigate here: RequireAuth redirects once the session is cleared. */}
+      <button
+        aria-label="Sign out"
+        onClick={onSignOut}
+        className="grid h-9 w-9 flex-none place-items-center rounded-lg text-sidebar-muted transition hover:bg-sidebar-active hover:text-sidebar-ink"
+      >
+        <Icon name="out" />
+      </button>
     </div>
   );
 }
 
-function ThemeChoices() {
+/** One switch between light and dark, starting from whatever is showing now. */
+function ThemeToggle({ className }: { className?: string }) {
   const { choice, setChoice } = useTheme();
-  const options: { value: ThemeChoice; label: string }[] = [
-    { value: 'light', label: 'Light' },
-    { value: 'dark', label: 'Dark' },
-    { value: 'system', label: 'System' },
-  ];
+  const dark = resolvedTheme(choice) === 'dark';
   return (
-    <>
-      <div className="eyebrow mb-2">Theme</div>
-      <div
-        role="radiogroup"
-        aria-label="Colour theme"
-        className="flex gap-1 rounded-control bg-surface-3 p-1"
+    <button
+      type="button"
+      role="switch"
+      aria-checked={dark}
+      aria-label="Dark theme"
+      onClick={() => setChoice(dark ? 'light' : 'dark')}
+      className={cn(
+        'flex h-[42px] items-center gap-3 rounded-control px-3 text-sm font-medium text-sidebar-muted transition hover:bg-sidebar-active hover:text-sidebar-ink',
+        className,
+      )}
+    >
+      <Icon name={dark ? 'moon' : 'sun'} />
+      <span className="hidden min-[900px]:block min-[900px]:flex-1 min-[900px]:text-left">
+        {dark ? 'Dark theme' : 'Light theme'}
+      </span>
+      <span
+        aria-hidden="true"
+        className={cn(
+          'relative h-5 w-9 flex-none rounded-full transition',
+          dark ? 'bg-cta' : 'bg-white/[0.18]',
+        )}
       >
-        {options.map((option) => (
-          <button
-            key={option.value}
-            role="radio"
-            aria-checked={choice === option.value}
-            onClick={() => setChoice(option.value)}
-            className={cn(
-              'h-8 flex-1 rounded-lg px-2.5 text-xs transition',
-              choice === option.value
-                ? 'bg-surface-1 font-semibold text-ink shadow-sm'
-                : 'font-medium text-ink-secondary hover:text-ink',
-            )}
-          >
-            {option.label}
-          </button>
-        ))}
-      </div>
-    </>
+        <span
+          className={cn(
+            'absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all',
+            dark ? 'left-[18px]' : 'left-0.5',
+          )}
+        />
+      </span>
+    </button>
   );
 }

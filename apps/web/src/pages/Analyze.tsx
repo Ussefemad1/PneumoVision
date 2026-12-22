@@ -8,13 +8,7 @@ import { cn } from '../lib/cn.js';
 import { getSocket } from '../lib/socket.js';
 import { Button, Card, SkeletonRows } from '../components/ui.jsx';
 import { CxrDrop, cxrProblem } from '../features/analyze/CxrDrop.jsx';
-import { gridPayload, rowErrors, type GridRow } from '../features/analyze/ehr.js';
-import {
-  EhrPanel,
-  csvHasErrors,
-  type CsvState,
-  type EhrTab,
-} from '../features/analyze/EhrPanel.jsx';
+import { EhrPanel, csvHasErrors, type CsvState } from '../features/analyze/EhrPanel.jsx';
 import {
   NotesEditor,
   noteTooLong,
@@ -46,8 +40,6 @@ export function AnalyzePage() {
 
   const [task, setTask] = useState<Task>('pneumonia');
   const [cxr, setCxr] = useState<File | null>(null);
-  const [ehrTab, setEhrTab] = useState<EhrTab>('grid');
-  const [rows, setRows] = useState<GridRow[]>([]);
   const [csv, setCsv] = useState<CsvState | null>(null);
   const [notes, setNotes] = useState<DraftNote[]>([]);
 
@@ -75,19 +67,14 @@ export function AnalyzePage() {
   }, []);
 
   // ── What would be sent ────────────────────────────────────────────────────
-  const ehrFromCsv = ehrTab === 'csv';
-  const grid = ehrFromCsv ? null : gridPayload(rows);
-  const csvRows = ehrFromCsv && csv?.parsed ? csv.parsed.rows.length : 0;
-  const hasEhr = ehrFromCsv ? csvRows > 0 : grid !== null;
+  const csvRows = csv?.parsed ? csv.parsed.rows.length : 0;
+  const hasEhr = csvRows > 0;
   const hasCxr = cxr !== null;
   const sendable = usableNotes(task, notes);
 
   const problems: string[] = [];
   if (cxr && cxrProblem(cxr)) problems.push('Fix or remove the chest X-ray.');
-  if (!ehrFromCsv && rows.some((r) => rowErrors(r).length > 0)) {
-    problems.push('Fix the highlighted EHR cells.');
-  }
-  if (ehrFromCsv && csvHasErrors(csv)) problems.push('Fix the EHR CSV errors or remove it.');
+  if (csvHasErrors(csv)) problems.push('Fix the EHR CSV errors or remove it.');
   if (notes.some((n) => n.error || noteTooLong(n))) problems.push('Fix the note errors.');
   if (!stayId) problems.push('Choose the patient this analysis is for.');
   if (stayId && stay.isError) problems.push('The patient could not be loaded.');
@@ -105,8 +92,7 @@ export function AnalyzePage() {
     form.append('task', task);
     if (stayId) form.append('stayId', stayId);
     if (cxr) form.append('cxr', cxr);
-    if (ehrFromCsv && csv) form.append('ehr', csv.file);
-    if (grid) form.append('ehrJson', JSON.stringify(grid));
+    if (csv) form.append('ehr', csv.file);
 
     // Every non-empty note goes as a file with its type alongside. Excluded
     // discharge notes are sent too: the server withholds them and records
@@ -173,8 +159,9 @@ export function AnalyzePage() {
           )}
           {stay.data && (
             <>
-              Patient <span className="font-medium">{stay.data.patient.pseudoId}</span> ·{' '}
-              {stay.data.ward} · bed {stay.data.bedLabel}{' '}
+              Patient <span className="font-medium">{stay.data.patient.pseudoId}</span>
+              {stay.data.patient.name ? ` (${stay.data.patient.name})` : ''} · bed{' '}
+              {stay.data.bedLabel}{' '}
               <Link to="/analyze/new" className="ml-2 underline">
                 Change patient
               </Link>
@@ -271,17 +258,10 @@ export function AnalyzePage() {
 
             <Card
               title="Vitals"
-              subtitle="Up to 48 hourly rows of the 17 charted variables."
+              subtitle="Upload a CSV of up to 48 hourly rows of the 17 charted variables."
               actions={<SourceBadge present={hasEhr} />}
             >
-              <EhrPanel
-                tab={ehrTab}
-                onTab={setEhrTab}
-                rows={rows}
-                onRows={setRows}
-                csv={csv}
-                onCsv={setCsv}
-              />
+              <EhrPanel csv={csv} onCsv={setCsv} />
             </Card>
           </div>
         </div>
@@ -395,7 +375,8 @@ function PatientPicker({ onPick }: { onPick: (stayId: string) => void }) {
             </option>
             {rows.map((r) => (
               <option key={r.stayId} value={r.stayId}>
-                {r.pseudoId} · {r.ward} · bed {r.bedLabel}
+                {r.pseudoId}
+                {r.name ? ` · ${r.name}` : ''} · bed {r.bedLabel}
               </option>
             ))}
           </select>

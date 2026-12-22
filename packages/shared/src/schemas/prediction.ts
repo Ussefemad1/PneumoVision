@@ -408,6 +408,7 @@ export type RiskTrajectory = z.infer<typeof riskTrajectory>;
 export const wardRow = z.object({
   stayId: objectId,
   pseudoId: z.string(),
+  name: z.string().nullable(),
   ward: z.string(),
   bedLabel: z.string(),
   age: z.number().int(),
