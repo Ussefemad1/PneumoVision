@@ -90,55 +90,96 @@ export function DashboardPage() {
             }
           />
         ) : (
-          <div className="w-full min-w-0 overflow-x-auto">
-            <table className="w-full min-w-[760px] text-sm">
-              <thead>
-                <tr className="table-head">
-                  {['Patient', 'Bed', 'Mortality', 'Pneumonia', 'Modalities', 'Time stamp'].map(
-                    (heading) => (
-                      <th key={heading}>{heading}</th>
-                    ),
-                  )}
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row) => (
-                  <tr key={row.stayId} className="border-t border-hairline hover:bg-softer">
-                    <td className="px-3.5 py-3 pl-5">
+          <>
+            {/* Phones: one card per patient instead of a sideways-scrolling table. */}
+            <ul className="divide-y divide-hairline md:hidden" aria-label="Patients">
+              {rows.map((row) => (
+                <li key={row.stayId} className="flex flex-col gap-2.5 px-4 py-3.5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
                       <Link
                         to={`/stays/${row.stayId}`}
                         className="font-semibold text-ink hover:underline"
                       >
                         {row.pseudoId}
                       </Link>
-                      <div className="text-xs text-ink-secondary">
+                      <div className="truncate text-xs text-ink-secondary">
                         {row.name ? `${row.name} · ` : ''}
-                        {row.age}y · {row.sex}
+                        {row.age}y · {row.sex} · bed {row.bedLabel}
                       </div>
-                    </td>
-                    <td className="px-3.5 py-3 text-ink-secondary">{row.bedLabel}</td>
-                    <td className="px-3.5 py-3">
-                      <RiskBadge probability={row.mortality} />
-                    </td>
-                    <td
-                      className={cn(
-                        'tnum px-3.5 py-3',
-                        row.pneumonia === null ? 'text-ink-muted' : 'font-medium text-ink',
-                      )}
-                    >
-                      {percent(row.pneumonia)}
-                    </td>
-                    <td className="px-3.5 py-3">
-                      <ModalityBadges availability={row.availability} />
-                    </td>
-                    <td className="whitespace-nowrap px-3.5 py-3 pr-5 text-xs text-ink-secondary">
+                    </div>
+                    <span className="whitespace-nowrap text-xs text-ink-muted">
                       {row.lastScoredAt ? shortDateTime(row.lastScoredAt) : 'Not scored yet'}
-                    </td>
+                    </span>
+                  </div>
+                  <dl className="grid grid-cols-2 gap-2 text-xs">
+                    <div>
+                      <dt className="eyebrow">Mortality</dt>
+                      <dd className="mt-1">
+                        <RiskBadge probability={row.mortality} />
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="eyebrow">Pneumonia</dt>
+                      <dd className="tnum mt-1 text-sm font-medium text-ink">
+                        {percent(row.pneumonia)}
+                      </dd>
+                    </div>
+                  </dl>
+                  <ModalityBadges availability={row.availability} />
+                </li>
+              ))}
+            </ul>
+            <div className="hidden w-full min-w-0 overflow-x-auto md:block">
+              <table className="w-full min-w-[760px] text-sm">
+                <thead>
+                  <tr className="table-head">
+                    {['Patient', 'Bed', 'Mortality', 'Pneumonia', 'Modalities', 'Time stamp'].map(
+                      (heading) => (
+                        <th key={heading}>{heading}</th>
+                      ),
+                    )}
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {rows.map((row) => (
+                    <tr key={row.stayId} className="border-t border-hairline hover:bg-softer">
+                      <td className="px-3.5 py-3 pl-5">
+                        <Link
+                          to={`/stays/${row.stayId}`}
+                          className="font-semibold text-ink hover:underline"
+                        >
+                          {row.pseudoId}
+                        </Link>
+                        <div className="text-xs text-ink-secondary">
+                          {row.name ? `${row.name} · ` : ''}
+                          {row.age}y · {row.sex}
+                        </div>
+                      </td>
+                      <td className="px-3.5 py-3 text-ink-secondary">{row.bedLabel}</td>
+                      <td className="px-3.5 py-3">
+                        <RiskBadge probability={row.mortality} />
+                      </td>
+                      <td
+                        className={cn(
+                          'tnum px-3.5 py-3',
+                          row.pneumonia === null ? 'text-ink-muted' : 'font-medium text-ink',
+                        )}
+                      >
+                        {percent(row.pneumonia)}
+                      </td>
+                      <td className="px-3.5 py-3">
+                        <ModalityBadges availability={row.availability} />
+                      </td>
+                      <td className="whitespace-nowrap px-3.5 py-3 pr-5 text-xs text-ink-secondary">
+                        {row.lastScoredAt ? shortDateTime(row.lastScoredAt) : 'Not scored yet'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </Card>
     </div>

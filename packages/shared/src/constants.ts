@@ -33,7 +33,11 @@ export const ACTIVITY_ACTIONS = [
   'user.reset_password',
   'patient.assign',
   'patient.create',
+  'patient.update',
+  'patient.discharge',
+  'patient.readmit',
   'analysis.run',
+  'analysis.comment',
   'prediction.run',
 ] as const;
 export type ActivityAction = (typeof ACTIVITY_ACTIONS)[number];

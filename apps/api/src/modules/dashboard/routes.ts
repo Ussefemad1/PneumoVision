@@ -18,11 +18,13 @@ export function dashboardRoutes(): Router {
     requireRole(...CLINICAL_ROLES),
     asyncHandler(async (req, res) => {
       const ward = typeof req.query.ward === 'string' && req.query.ward ? req.query.ward : null;
+      // Active by default; the Patients page can list discharged patients too.
+      const status = req.query.status === 'discharged' ? 'discharged' : 'active';
 
       // Only this doctor's patients.
       const mine = stayScope(req.user!);
       const stays = await StayModel.find({
-        status: 'active',
+        status,
         ...mine,
         ...(ward ? { ward } : {}),
       }).lean();
@@ -40,7 +42,7 @@ export function dashboardRoutes(): Router {
           { $match: { stayId: { $in: stayIds }, status: 'open' } },
           { $group: { _id: '$stayId', count: { $sum: 1 } } },
         ]),
-        StayModel.distinct('ward', { status: 'active', ...mine }),
+        StayModel.distinct('ward', { status, ...mine }),
       ]);
 
       const patientById = new Map(patients.map((p) => [String(p._id), p]));

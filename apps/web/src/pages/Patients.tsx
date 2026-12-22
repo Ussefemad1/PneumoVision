@@ -18,6 +18,13 @@ import {
 
 type SearchBy = 'id' | 'bed';
 
+type StayView = 'active' | 'discharged';
+
+const VIEW_OPTIONS: { value: StayView; label: string }[] = [
+  { value: 'active', label: 'Active' },
+  { value: 'discharged', label: 'Discharged' },
+];
+
 const SEARCH_OPTIONS: { value: SearchBy; label: string }[] = [
   { value: 'id', label: 'ID' },
   { value: 'bed', label: 'Bed' },
@@ -33,6 +40,7 @@ const SEARCH_OPTIONS: { value: SearchBy; label: string }[] = [
  * patient id and adds search, to answer "where is this patient?".
  */
 export function PatientsPage() {
+  const [view, setView] = useState<StayView>('active');
   const [searchBy, setSearchBy] = useState<SearchBy>('id');
   const [query, setQuery] = useState('');
   const [params, setParams] = useSearchParams();
@@ -45,8 +53,13 @@ export function PatientsPage() {
   };
 
   const { data, isLoading, error, refetch } = useQuery({
-    queryKey: ['dashboard', { ward: '' }],
-    queryFn: () => getData<WardDashboard>('/dashboard/ward'),
+    // Active shares its cache entry with the overview; discharged has its own.
+    queryKey: view === 'active' ? ['dashboard', { ward: '' }] : ['dashboard', { ward: '', view }],
+    queryFn: () =>
+      getData<WardDashboard>(
+        '/dashboard/ward',
+        view === 'active' ? undefined : { status: 'discharged' },
+      ),
     refetchInterval: 20_000,
   });
 
@@ -67,8 +80,9 @@ export function PatientsPage() {
         <div>
           <h1 className="text-[28px] font-bold tracking-[-0.02em] text-ink">Patients</h1>
           <p className="mt-1.5 text-ink-secondary">
-            Your {all.length} {all.length === 1 ? 'patient' : 'patients'}. Open one to see every
-            analysis run on them, or to run a new one.
+            Your {all.length} {view === 'discharged' ? 'discharged ' : ''}
+            {all.length === 1 ? 'patient' : 'patients'}. Open one to see every analysis run on them,
+            or to run a new one.
           </p>
         </div>
         {!adding && (
@@ -84,22 +98,30 @@ export function PatientsPage() {
       <Card bodyClassName="p-0">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline px-5 py-4">
           <Segmented
-            value={searchBy}
-            onChange={setSearchBy}
-            options={SEARCH_OPTIONS}
-            ariaLabel="Search by"
+            value={view}
+            onChange={setView}
+            options={VIEW_OPTIONS}
+            ariaLabel="Active or discharged patients"
           />
-          <label className="field-input flex min-w-[240px] items-center gap-2 text-sm">
-            <Icon name="search" size={16} className="flex-none text-ink-secondary" />
-            <input
-              type="search"
-              aria-label={searchBy === 'id' ? 'Search by patient ID' : 'Search by bed number'}
-              placeholder={searchBy === 'id' ? 'Search by patient ID' : 'Search by bed number'}
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              className="w-full border-0 bg-transparent p-0 text-ink outline-none"
+          <div className="flex flex-wrap items-center gap-3">
+            <Segmented
+              value={searchBy}
+              onChange={setSearchBy}
+              options={SEARCH_OPTIONS}
+              ariaLabel="Search by"
             />
-          </label>
+            <label className="field-input flex min-w-[240px] items-center gap-2 text-sm">
+              <Icon name="search" size={16} className="flex-none text-ink-secondary" />
+              <input
+                type="search"
+                aria-label={searchBy === 'id' ? 'Search by patient ID' : 'Search by bed number'}
+                placeholder={searchBy === 'id' ? 'Search by patient ID' : 'Search by bed number'}
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                className="w-full border-0 bg-transparent p-0 text-ink outline-none"
+              />
+            </label>
+          </div>
         </div>
 
         {isLoading ? (
@@ -111,7 +133,13 @@ export function PatientsPage() {
         ) : rows.length === 0 ? (
           <EmptyState
             icon="○"
-            title={all.length ? 'No patients match this search' : 'No patients yet'}
+            title={
+              all.length
+                ? 'No patients match this search'
+                : view === 'discharged'
+                  ? 'No discharged patients'
+                  : 'No patients yet'
+            }
             description={
               all.length
                 ? `Try a different ${searchBy === 'id' ? 'patient ID' : 'bed number'}.`
@@ -119,68 +147,119 @@ export function PatientsPage() {
             }
           />
         ) : (
-          <div className="w-full min-w-0 overflow-x-auto">
-            <table className="w-full min-w-[960px] text-sm">
-              <thead>
-                <tr className="table-head">
-                  {[
-                    'Patient',
-                    'Name',
-                    'Age',
-                    'Sex',
-                    'Bed',
-                    'Mortality',
-                    'Pneumonia',
-                    'Sources',
-                    'Last scored',
-                    '',
-                  ].map((heading, i) => (
-                    <th key={heading || `spacer-${i}`}>{heading}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row) => (
-                  <tr key={row.stayId} className="border-t border-hairline hover:bg-softer">
-                    <td className="px-3.5 py-3 pl-5">
+          <>
+            {/* Phones: one card per patient instead of a sideways-scrolling table. */}
+            <ul className="divide-y divide-hairline md:hidden" aria-label="Patients">
+              {rows.map((row) => (
+                <li key={row.stayId} className="flex flex-col gap-2.5 px-4 py-3.5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
                       <Link
                         to={`/stays/${row.stayId}`}
                         className="font-semibold text-ink hover:underline"
                       >
                         {row.pseudoId}
                       </Link>
-                    </td>
-                    <td className="px-3.5 py-3 text-ink">
-                      {row.name ?? <span className="text-ink-muted">Not recorded</span>}
-                    </td>
-                    <td className="tnum px-3.5 py-3 text-ink-secondary">{row.age}</td>
-                    <td className="px-3.5 py-3 text-ink-secondary">{row.sex}</td>
-                    <td className="px-3.5 py-3 text-ink-secondary">{row.bedLabel}</td>
-                    <td className="px-3.5 py-3">
-                      <RiskBadge probability={row.mortality} />
-                    </td>
-                    <td className="px-3.5 py-3">
-                      <RiskBadge probability={row.pneumonia} />
-                    </td>
-                    <td className="px-3.5 py-3">
-                      <ModalityBadges availability={row.availability} />
-                    </td>
-                    <td className="whitespace-nowrap px-3.5 py-3 text-xs text-ink-secondary">
+                      <div className="truncate text-sm text-ink">
+                        {row.name ?? 'Name not recorded'}
+                      </div>
+                      <div className="text-xs text-ink-secondary">
+                        Age {row.age} · Sex {row.sex} · Bed {row.bedLabel}
+                      </div>
+                    </div>
+                    <Link
+                      to={`/analyze/new?stayId=${row.stayId}`}
+                      className="whitespace-nowrap text-xs font-semibold text-accent-ink hover:underline"
+                    >
+                      New analysis →
+                    </Link>
+                  </div>
+                  <dl className="grid grid-cols-2 gap-2 text-xs">
+                    <div>
+                      <dt className="eyebrow">Mortality</dt>
+                      <dd className="mt-1">
+                        <RiskBadge probability={row.mortality} />
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="eyebrow">Pneumonia</dt>
+                      <dd className="mt-1">
+                        <RiskBadge probability={row.pneumonia} />
+                      </dd>
+                    </div>
+                  </dl>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <ModalityBadges availability={row.availability} />
+                    <span className="text-xs text-ink-muted">
                       {row.lastScoredAt ? relativeTime(row.lastScoredAt) : 'No analyses yet'}
-                    </td>
-                    <td className="whitespace-nowrap px-3.5 py-3 pr-5 text-right">
-                      <Link
-                        to={`/analyze/new?stayId=${row.stayId}`}
-                        className="text-xs font-semibold text-accent-ink hover:underline"
-                      >
-                        New analysis →
-                      </Link>
-                    </td>
+                    </span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <div className="hidden w-full min-w-0 overflow-x-auto md:block">
+              <table className="w-full min-w-[960px] text-sm">
+                <thead>
+                  <tr className="table-head">
+                    {[
+                      'Patient',
+                      'Name',
+                      'Age',
+                      'Sex',
+                      'Bed',
+                      'Mortality',
+                      'Pneumonia',
+                      'Sources',
+                      'Last scored',
+                      '',
+                    ].map((heading, i) => (
+                      <th key={heading || `spacer-${i}`}>{heading}</th>
+                    ))}
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {rows.map((row) => (
+                    <tr key={row.stayId} className="border-t border-hairline hover:bg-softer">
+                      <td className="px-3.5 py-3 pl-5">
+                        <Link
+                          to={`/stays/${row.stayId}`}
+                          className="font-semibold text-ink hover:underline"
+                        >
+                          {row.pseudoId}
+                        </Link>
+                      </td>
+                      <td className="px-3.5 py-3 text-ink">
+                        {row.name ?? <span className="text-ink-muted">Not recorded</span>}
+                      </td>
+                      <td className="tnum px-3.5 py-3 text-ink-secondary">{row.age}</td>
+                      <td className="px-3.5 py-3 text-ink-secondary">{row.sex}</td>
+                      <td className="px-3.5 py-3 text-ink-secondary">{row.bedLabel}</td>
+                      <td className="px-3.5 py-3">
+                        <RiskBadge probability={row.mortality} />
+                      </td>
+                      <td className="px-3.5 py-3">
+                        <RiskBadge probability={row.pneumonia} />
+                      </td>
+                      <td className="px-3.5 py-3">
+                        <ModalityBadges availability={row.availability} />
+                      </td>
+                      <td className="whitespace-nowrap px-3.5 py-3 text-xs text-ink-secondary">
+                        {row.lastScoredAt ? relativeTime(row.lastScoredAt) : 'No analyses yet'}
+                      </td>
+                      <td className="whitespace-nowrap px-3.5 py-3 pr-5 text-right">
+                        <Link
+                          to={`/analyze/new?stayId=${row.stayId}`}
+                          className="text-xs font-semibold text-accent-ink hover:underline"
+                        >
+                          New analysis →
+                        </Link>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </Card>
     </div>

@@ -298,6 +298,10 @@ export const prediction = z.object({
   inputsUsed: z.array(modalitySchema),
   /** Inputs withheld by F8, shown on the report so the omission is visible. */
   excludedInputs: z.array(excludedInput),
+  /** The doctor's free-text comment on this analysis. Null (or absent) when none. */
+  comment: z.string().nullish(),
+  /** Display name of the doctor who ran it; only on the single-result endpoint. */
+  requestedByName: z.string().nullish(),
   result: predictionResult.nullable(),
   error: z.string().nullable(),
   createdAt: isoDateTime,
@@ -372,8 +376,36 @@ export const analysisSummary = z.object({
   createdAt: isoDateTime,
   /** Who submitted it. Admins see everyone's runs; others only their own. */
   requestedBy: z.object({ id: objectId, name: z.string() }).nullable(),
+  /** The doctor's comment on this analysis, if any. */
+  comment: z.string().nullish(),
 });
 export type AnalysisSummary = z.infer<typeof analysisSummary>;
+
+/** Longest comment a doctor can leave on one analysis. */
+export const ANALYSIS_COMMENT_MAX = 500;
+
+/** Set or clear (empty string) the comment on an analysis. */
+export const analysisCommentRequest = z
+  .object({ comment: z.string().trim().max(ANALYSIS_COMMENT_MAX) })
+  .strict();
+export type AnalysisCommentRequest = z.infer<typeof analysisCommentRequest>;
+
+/** Minimum risk filters, matching the web's risk bands. */
+export const ANALYSIS_MIN_RISK = { moderate: 0.25, high: 0.5, critical: 0.7 } as const;
+export const ANALYSIS_SORTS = ['newest', 'oldest', 'highest', 'lowest'] as const;
+export type AnalysisSort = (typeof ANALYSIS_SORTS)[number];
+
+/** `GET /analyses` filters; pagination comes from paginationQuery. */
+export const analysesFilter = z.object({
+  task: taskSchema.optional(),
+  minRisk: z.enum(['moderate', 'high', 'critical']).optional(),
+  /** Submitted at or after this instant. */
+  from: isoDateTime.optional(),
+  /** Submitted at or before this instant. */
+  to: isoDateTime.optional(),
+  sort: z.enum(ANALYSIS_SORTS).default('newest'),
+});
+export type AnalysesFilter = z.infer<typeof analysesFilter>;
 
 export const predictionsQuery = z.object({
   task: taskSchema.optional(),
@@ -445,3 +477,54 @@ export const startSimulationRequest = z.object({
   speed: z.number().int().positive().max(240).default(60),
 });
 export type StartSimulationRequest = z.infer<typeof startSimulationRequest>;
+
+// ── F10: model performance ───────────────────────────────────────────────────
+
+const ciPair = z.tuple([probability, probability]).nullable();
+const band = { lo: probability.nullable(), hi: probability.nullable() };
+
+/**
+ * One task's test-set performance, as `tools/pv/performance.py` writes it:
+ * aggregate statistics only, never a per-stay score.
+ */
+export const taskPerformance = z.object({
+  runId: z.string(),
+  task: z.string(),
+  head: z.string(),
+  modalities: z.string(),
+  split: z.literal('test'),
+  n: z.number().int().positive(),
+  positives: z.number().int().min(0),
+  prevalence: probability,
+  auroc: probability,
+  aurocCi: ciPair,
+  auprc: probability,
+  auprcCi: ciPair,
+  bootstrapIters: z.number().int().min(0),
+  roc: z.array(z.object({ fpr: probability, tpr: probability, ...band })).max(100),
+  pr: z.array(z.object({ recall: probability, precision: probability, ...band })).max(100),
+  reliability: z.object({
+    bins: z
+      .array(
+        z.object({
+          lo: probability,
+          hi: probability,
+          n: z.number().int().min(0),
+          meanPredicted: probability.nullable(),
+          observed: probability.nullable(),
+        }),
+      )
+      .max(50),
+    ece: probability,
+  }),
+});
+export type TaskPerformance = z.infer<typeof taskPerformance>;
+
+export const modelPerformance = z.object({
+  generatedAt: isoDateTime,
+  tasks: z.object({
+    mortality: taskPerformance.optional(),
+    pneumonia: taskPerformance.optional(),
+  }),
+});
+export type ModelPerformance = z.infer<typeof modelPerformance>;

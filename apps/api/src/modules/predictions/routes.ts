@@ -1,10 +1,22 @@
-import { CLINICAL_ROLES, createPredictionRequest, predictionsQuery } from '@pneumovision/shared';
+import {
+  CLINICAL_ROLES,
+  analysisCommentRequest,
+  createPredictionRequest,
+  predictionsQuery,
+} from '@pneumovision/shared';
 import { Router } from 'express';
 import { Types } from 'mongoose';
 
-import { ImageModel, NoteModel, PredictionModel } from '../../db/models.js';
+import {
+  ImageModel,
+  NoteModel,
+  PatientModel,
+  PredictionModel,
+  StayModel,
+  UserModel,
+} from '../../db/models.js';
 import { canSeeStay, ownedStay } from '../../lib/access.js';
-import { asyncHandler, objectIdParam, ok } from '../../lib/http.js';
+import { asyncHandler, assertNoOperators, objectIdParam, ok } from '../../lib/http.js';
 import { serializePrediction } from '../../lib/serialize.js';
 import { requireRole } from '../../middleware/auth.js';
 import { ApiError } from '../../middleware/errorHandler.js';
@@ -64,6 +76,38 @@ export function predictionRoutes(service: PredictionService): Router {
     }),
   );
 
+  /**
+   * Sets or clears (empty string) the doctor's comment on one analysis. The
+   * text stays on the prediction: the activity log records only that a
+   * comment changed, never what it says.
+   */
+  router.patch(
+    '/predictions/:predictionId/comment',
+    clinical,
+    asyncHandler(async (req, res) => {
+      const predictionId = objectIdParam(req, 'predictionId');
+      assertNoOperators(req.body);
+      const { comment } = analysisCommentRequest.parse(req.body ?? {});
+      const doc = await PredictionModel.findById(predictionId);
+      if (!doc || !(await canSeeStay(req.user!.id, String(doc.stayId)))) {
+        throw ApiError.notFound('Prediction');
+      }
+      doc.comment = comment === '' ? null : comment;
+      await doc.save();
+
+      const stay = await StayModel.findById(doc.stayId).select('patientId').lean();
+      const patient = stay
+        ? await PatientModel.findById(stay.patientId).select('pseudoId').lean()
+        : null;
+      await recordActivity(
+        req.user,
+        'analysis.comment',
+        `${comment === '' ? 'Cleared the comment on' : 'Commented on'} a ${doc.task} analysis for ${patient?.pseudoId ?? 'a patient'}`,
+      );
+      ok(res, serializePrediction(doc.toObject() as Record<string, unknown>));
+    }),
+  );
+
   router.get(
     '/stays/:stayId/predictions',
     clinical,
@@ -91,7 +135,11 @@ export function predictionRoutes(service: PredictionService): Router {
       if (!(await canSeeStay(req.user!.id, String(doc.stayId)))) {
         throw ApiError.notFound('Prediction');
       }
-      ok(res, serializePrediction(doc));
+      // The report's print sheet names the doctor who ran it.
+      const requester = doc.requestedBy
+        ? await UserModel.findById(doc.requestedBy).select('name').lean()
+        : null;
+      ok(res, { ...serializePrediction(doc), requestedByName: requester?.name ?? null });
     }),
   );
 

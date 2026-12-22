@@ -108,6 +108,7 @@ export function serializePrediction(doc: Lean): Prediction {
     })),
     result: resultOrNull(doc.result),
     error: (doc.error ?? null) as string | null,
+    comment: typeof doc.comment === 'string' && doc.comment ? doc.comment : null,
     createdAt: iso(doc.createdAt),
   };
 }

@@ -96,10 +96,33 @@ function withFusionModel(overrides: FusionModelOverrides): Prediction {
   };
 }
 
+const stay = {
+  id: prediction.stayId,
+  patientId: '665f1c2b9a1e4c0012345699',
+  ward: 'ICU',
+  bedLabel: '7',
+  admittedAt: '2026-10-16T08:00:00.000Z',
+  dischargedAt: null,
+  status: 'active',
+  availability: { ehr: true, cxr: false, notes: true },
+  patient: {
+    id: '665f1c2b9a1e4c0012345699',
+    pseudoId: 'PV-123456',
+    name: 'Synthetic Patient',
+    demographics: { age: 64, sex: 'F' },
+    createdAt: '2026-10-16T08:00:00.000Z',
+  },
+  latestPredictions: {},
+  openAlertCount: 0,
+};
+
 function renderReport(data: Prediction = prediction) {
-  getData.mockImplementation((url: string) =>
-    url.startsWith('/predictions/') ? Promise.resolve(data) : new Promise(() => {}),
-  );
+  getData.mockImplementation((url: string) => {
+    if (url.startsWith('/predictions/')) return Promise.resolve(data);
+    if (url.endsWith('/images') || url.endsWith('/notes')) return Promise.resolve([]);
+    if (url.startsWith('/stays/')) return Promise.resolve(stay);
+    return new Promise(() => {});
+  });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
@@ -116,7 +139,8 @@ describe('PredictionReportPage, as a doctor reads it', () => {
   it('shows the risk without any model internals', async () => {
     renderReport();
     expect(await screen.findByText('Analysis result')).toBeInTheDocument();
-    expect(screen.getByText('41.2%')).toBeInTheDocument();
+    // Once on screen and once on the (print-only) sheet.
+    expect(screen.getAllByText('41.2%').length).toBeGreaterThan(0);
     for (const technical of [
       /r3-fusion/,
       /MedPatch/,
@@ -144,5 +168,64 @@ describe('PredictionReportPage, as a doctor reads it', () => {
     await screen.findByText('Analysis result');
     expect(screen.queryByText('31.7%')).toBeNull();
     expect(screen.getAllByText('Used in the result').length).toBeGreaterThan(0);
+  });
+
+  it('prints one sheet with patient, task, risk, inputs, date, doctor and comment', async () => {
+    renderReport({ ...prediction, requestedByName: 'Dr Synthetic', comment: 'Recheck in 6 h.' });
+    await screen.findByText('Analysis result');
+    const sheet = await screen.findByText('Analysis report');
+    const article = sheet.closest('article')!;
+    expect(article).toHaveTextContent('PV-123456');
+    expect(article).toHaveTextContent('Synthetic Patient');
+    expect(article).toHaveTextContent('41.2%');
+    expect(article).toHaveTextContent('Dr Synthetic');
+    expect(article).toHaveTextContent('Recheck in 6 h.');
+    expect(article).toHaveTextContent(/Inputs used.*Vitals, Radiology report/);
+    expect(article).not.toHaveTextContent(/r3-fusion|AUROC|sha256/);
+  });
+
+  it('labels maps the model did not really compute as Simulated', async () => {
+    const result = prediction.result!;
+    renderReport({
+      ...prediction,
+      result: {
+        ...result,
+        confidence: {
+          ...result.confidence,
+          ehrTimesteps: Array.from({ length: 48 }, () => 0.8),
+        },
+      },
+    });
+    await screen.findByText('Where the model was confident');
+    // Fusion mode: the service simulates every map.
+    expect(screen.getAllByText('Simulated').length).toBeGreaterThan(0);
+    expect(screen.getByText(/are illustrations/)).toBeInTheDocument();
+  });
+
+  it('shows a real reader map without the Simulated label', async () => {
+    const result = prediction.result!;
+    renderReport({
+      ...prediction,
+      result: {
+        ...result,
+        fusionModel: null,
+        sources: {
+          ...result.sources!,
+          fusion: 'average',
+          ehr: {
+            kind: 'trained',
+            model: 'EHR reader',
+            testAuroc: null,
+            confidence: 'uncalibrated',
+          },
+        },
+        confidence: {
+          ...result.confidence,
+          ehrTimesteps: Array.from({ length: 48 }, () => 0.8),
+        },
+      },
+    });
+    await screen.findByText('Where the model was confident');
+    expect(screen.queryByText('Simulated')).toBeNull();
   });
 });

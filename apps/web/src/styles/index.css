@@ -568,3 +568,14 @@ h1[tabindex='-1']:focus {
     scroll-behavior: auto !important;
   }
 }
+
+/* The analysis report prints as one A4 page with sensible margins. */
+@media print {
+  @page {
+    size: A4;
+    margin: 16mm;
+  }
+  body {
+    background: #fff;
+  }
+}

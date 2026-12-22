@@ -7,6 +7,7 @@ import { loadEnv, usesMemoryMongo } from './config/env.js';
 import { MONGO_BINARY_VERSION, MONGO_DOWNLOAD_DIR } from './config/mongoBinary.js';
 import { connectMongo, disconnectMongo, mongoReady, syncIndexes } from './db/connect.js';
 import './db/models.js';
+import { performanceRoutes } from './modules/performance/routes.js';
 import { backfillPredictions } from './demo/backfill.js';
 import { seedAdmin, seedDemoData } from './demo/seed.js';
 import { activityRoutes } from './modules/activity/routes.js';
@@ -103,6 +104,7 @@ async function main(): Promise<void> {
   apiRouter.use(simulationRoutes(simulation));
   apiRouter.use(userRoutes());
   apiRouter.use(activityRoutes());
+  apiRouter.use(performanceRoutes(env, logger));
 
   const server = http.listen(env.API_PORT, () => {
     logger.info({ port: env.API_PORT, env: env.NODE_ENV, demo: env.DEMO_MODE }, 'api listening');

@@ -4,14 +4,15 @@ import type {
   Prediction,
   RiskTrajectory,
   StayDetail,
+  UpdatePatientRequest,
   VitalsPoint,
 } from '@pneumovision/shared';
-import { EHR_CONTINUOUS_VARIABLES } from '@pneumovision/shared';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useState } from 'react';
+import { ANALYSIS_COMMENT_MAX, EHR_CONTINUOUS_VARIABLES } from '@pneumovision/shared';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 
-import { apiErrorMessage, getData } from '../lib/api.js';
+import { apiErrorMessage, getData, patchData } from '../lib/api.js';
 import { cn } from '../lib/cn.js';
 import { shortDateTime } from '../lib/format.js';
 import { getSocket } from '../lib/socket.js';
@@ -22,8 +23,17 @@ import {
   RiskTrajectoryChart,
 } from '../components/charts.jsx';
 import { NoteReader } from '../components/NoteReader.jsx';
+import { mapIsReal, SimulatedTag } from '../features/report/Explainability.jsx';
 import { ModalityBadges, RiskBadge, RiskGauge } from '../components/risk.jsx';
-import { Card, EmptyState, ErrorState, Field, Skeleton, SkeletonRows } from '../components/ui.jsx';
+import {
+  Button,
+  Card,
+  EmptyState,
+  ErrorState,
+  Field,
+  Skeleton,
+  SkeletonRows,
+} from '../components/ui.jsx';
 
 const TABS = ['overview', 'vitals', 'imaging', 'notes', 'predictions'] as const;
 type Tab = (typeof TABS)[number];
@@ -110,12 +120,29 @@ export function StayPage() {
 }
 
 function StayHeader({ stay }: { stay: StayDetail }) {
+  const queryClient = useQueryClient();
+  const [editing, setEditing] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   // An Analyze run is stored as a stay with a placeholder ward and bed; show
   // it as an analysis, not as an admission.
   const adhoc = stay.status === 'adhoc';
+  const discharged = stay.status === 'discharged';
   const demographics = stay.patient.demographics
     ? `${stay.patient.demographics.age}y · ${stay.patient.demographics.sex} · `
     : '';
+
+  const refresh = () => {
+    void queryClient.invalidateQueries({ queryKey: ['stay', stay.id] });
+    void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+  };
+  const setStatus = useMutation({
+    mutationFn: (status: 'active' | 'discharged') =>
+      patchData(`/stays/${stay.id}/status`, { status }),
+    onSuccess: () => {
+      setConfirming(false);
+      refresh();
+    },
+  });
 
   return (
     <Card>
@@ -139,15 +166,61 @@ function StayHeader({ stay }: { stay: StayDetail }) {
           )}
         </div>
 
-        <Link
-          to={`/analyze/new?stayId=${stay.id}`}
-          className="order-last inline-flex h-11 items-center gap-2 rounded-control bg-accent px-4 text-sm font-semibold text-accent-on transition hover:brightness-110 min-[900px]:order-none"
-        >
-          New analysis for this patient
-        </Link>
+        <div className="order-last flex flex-wrap items-center gap-2 min-[900px]:order-none">
+          {!adhoc && !editing && <Button onClick={() => setEditing(true)}>Edit patient</Button>}
+          {!adhoc &&
+            (discharged ? (
+              <Button disabled={setStatus.isPending} onClick={() => setStatus.mutate('active')}>
+                Readmit
+              </Button>
+            ) : confirming ? (
+              <span className="flex items-center gap-2 rounded-control bg-surface-3 px-3 py-1.5 text-sm text-ink">
+                Discharge this patient?
+                <Button
+                  size="sm"
+                  variant="danger"
+                  disabled={setStatus.isPending}
+                  onClick={() => setStatus.mutate('discharged')}
+                >
+                  Yes, discharge
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => setConfirming(false)}>
+                  Cancel
+                </Button>
+              </span>
+            ) : (
+              <Button onClick={() => setConfirming(true)}>Discharge</Button>
+            ))}
+          <Link
+            to={`/analyze/new?stayId=${stay.id}`}
+            className="inline-flex h-11 items-center gap-2 rounded-control bg-accent px-4 text-sm font-semibold text-accent-on transition hover:brightness-110"
+          >
+            New analysis for this patient
+          </Link>
+        </div>
+
+        {setStatus.error && (
+          <p role="alert" className="note-critical w-full px-3 py-2 text-xs">
+            {apiErrorMessage(setStatus.error)}
+          </p>
+        )}
+
+        {editing && (
+          <EditPatientForm
+            stay={stay}
+            onDone={() => {
+              setEditing(false);
+              refresh();
+            }}
+            onCancel={() => setEditing(false)}
+          />
+        )}
 
         <dl className="flex w-full flex-wrap items-start gap-6">
           <Field label={adhoc ? 'Created' : 'Admitted'}>{shortDateTime(stay.admittedAt)}</Field>
+          {stay.dischargedAt && (
+            <Field label="Discharged">{shortDateTime(stay.dischargedAt)}</Field>
+          )}
           <div>
             <dt className="eyebrow">{adhoc ? 'Inputs' : 'Modalities'}</dt>
             <dd className="mt-1">
@@ -157,6 +230,117 @@ function StayHeader({ stay }: { stay: StayDetail }) {
         </dl>
       </div>
     </Card>
+  );
+}
+
+/** Correct name, age, sex or bed. Only changed fields are sent. */
+function EditPatientForm({
+  stay,
+  onDone,
+  onCancel,
+}: {
+  stay: StayDetail;
+  onDone: () => void;
+  onCancel: () => void;
+}) {
+  const [name, setName] = useState(stay.patient.name ?? '');
+  const [age, setAge] = useState(
+    stay.patient.demographics ? String(stay.patient.demographics.age) : '',
+  );
+  const [sex, setSex] = useState<'M' | 'F' | ''>(stay.patient.demographics?.sex ?? '');
+  const [bed, setBed] = useState(stay.bedLabel);
+
+  const save = useMutation({
+    mutationFn: (body: UpdatePatientRequest) => patchData(`/stays/${stay.id}/patient`, body),
+    onSuccess: onDone,
+  });
+
+  const onSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    const body: UpdatePatientRequest = {};
+    if (name.trim() && name.trim() !== (stay.patient.name ?? '')) body.name = name.trim();
+    if (age !== '' && Number(age) !== stay.patient.demographics?.age) body.age = Number(age);
+    if (sex !== '' && sex !== stay.patient.demographics?.sex) body.sex = sex;
+    if (bed.trim() && bed.trim() !== stay.bedLabel) body.bedLabel = bed.trim();
+    if (Object.keys(body).length === 0) {
+      onCancel();
+      return;
+    }
+    // Age and sex are stored together: send both if either changed.
+    if ((body.age !== undefined || body.sex !== undefined) && age !== '' && sex !== '') {
+      body.age = Number(age);
+      body.sex = sex;
+    }
+    save.mutate(body);
+  };
+
+  const label = 'flex flex-col gap-1.5 text-[13px] font-semibold text-ink';
+  return (
+    <form
+      onSubmit={onSubmit}
+      aria-label="Edit patient"
+      className="grid w-full items-end gap-3.5 rounded-xl bg-surface-2 p-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_110px_130px_140px_auto]"
+    >
+      <label className={label}>
+        Name
+        <input
+          required
+          maxLength={80}
+          autoComplete="off"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          className="field-input w-full font-normal"
+        />
+      </label>
+      <label className={label}>
+        Age
+        <input
+          type="number"
+          min={0}
+          max={120}
+          value={age}
+          onChange={(e) => setAge(e.target.value)}
+          className="field-input w-full font-normal"
+        />
+      </label>
+      <label className={label}>
+        Sex
+        <select
+          value={sex}
+          onChange={(e) => setSex(e.target.value as 'M' | 'F' | '')}
+          className="field-input w-full font-normal"
+        >
+          <option value="" disabled>
+            Choose
+          </option>
+          <option value="F">Female</option>
+          <option value="M">Male</option>
+        </select>
+      </label>
+      <label className={label}>
+        Bed
+        <input
+          required
+          maxLength={20}
+          value={bed}
+          onChange={(e) => setBed(e.target.value)}
+          className="field-input w-full font-normal"
+        />
+      </label>
+      <div className="flex gap-2">
+        <Button type="submit" variant="primary" disabled={save.isPending} className="h-[44px]">
+          {save.isPending ? 'Saving…' : 'Save'}
+        </Button>
+        <Button type="button" variant="ghost" onClick={onCancel} className="h-[44px]">
+          Cancel
+        </Button>
+      </div>
+      {save.error && (
+        <p role="alert" className="note-critical px-3 py-2 text-xs sm:col-span-full">
+          {apiErrorMessage(save.error)}
+        </p>
+      )}
+    </form>
   );
 }
 
@@ -280,7 +464,15 @@ function VitalsTab({ stayId }: { stayId: string }) {
   return (
     <div className="flex flex-col gap-[22px]">
       {confidence?.ehrTimesteps && (
-        <Card title="Per-hour EHR confidence" actions={<ConfidenceScaleLegend />}>
+        <Card
+          title="Per-hour EHR confidence"
+          actions={
+            <span className="flex items-center gap-2">
+              {latest?.result && !mapIsReal(latest.result, 'ehr') && <SimulatedTag />}
+              <ConfidenceScaleLegend />
+            </span>
+          }
+        >
           <EhrConfidenceBand values={confidence.ehrTimesteps} theta={confidence.theta} />
         </Card>
       )}
@@ -357,8 +549,10 @@ function ImagingTab({ stayId }: { stayId: string }) {
     queryFn: () => getData<Prediction[]>(`/stays/${stayId}/predictions`),
   });
 
-  const grid = predictions?.find((p) => p.status === 'done' && p.result?.confidence.cxrPatchGrid)
-    ?.result?.confidence;
+  const gridResult = predictions?.find(
+    (p) => p.status === 'done' && p.result?.confidence.cxrPatchGrid,
+  )?.result;
+  const grid = gridResult?.confidence;
 
   if (isLoading) return <SkeletonRows rows={3} />;
   if (error) return <ErrorState message={apiErrorMessage(error)} onRetry={() => void refetch()} />;
@@ -377,7 +571,14 @@ function ImagingTab({ stayId }: { stayId: string }) {
       <Card
         title="Chest radiograph"
         subtitle={`${image.view} · ${shortDateTime(image.takenAt)}`}
-        actions={grid?.cxrPatchGrid ? <ConfidenceScaleLegend /> : undefined}
+        actions={
+          grid?.cxrPatchGrid ? (
+            <span className="flex items-center gap-2">
+              {gridResult && !mapIsReal(gridResult, 'cxr') && <SimulatedTag />}
+              <ConfidenceScaleLegend />
+            </span>
+          ) : undefined
+        }
       >
         <div className="relative mx-auto aspect-square w-full max-w-xl overflow-hidden rounded-lg bg-black">
           <img
@@ -457,8 +658,10 @@ function NotesTab({ stayId }: { stayId: string }) {
     queryFn: () => getData<Prediction[]>(`/stays/${stayId}/predictions`),
   });
 
-  const confidence = predictions?.find((p) => p.status === 'done' && p.result?.confidence.noteSpans)
-    ?.result?.confidence;
+  const spanResult = predictions?.find(
+    (p) => p.status === 'done' && p.result?.confidence.noteSpans,
+  )?.result;
+  const confidence = spanResult?.confidence;
 
   const spansByNote = useMemo(() => {
     const map = new Map<
@@ -489,7 +692,10 @@ function NotesTab({ stayId }: { stayId: string }) {
     <div className="space-y-3">
       {confidence && (
         <div className="flex justify-end">
-          <ConfidenceScaleLegend />
+          <span className="flex items-center gap-2">
+            {spanResult && !mapIsReal(spanResult, 'rr') && <SimulatedTag />}
+            <ConfidenceScaleLegend />
+          </span>
         </div>
       )}
 
@@ -621,8 +827,50 @@ function PredictionsTab({ stayId }: { stayId: string }) {
       )}
 
       <Card bodyClassName="p-0">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[820px] text-sm">
+        {/* Phones: one card per analysis instead of a sideways-scrolling table. */}
+        <ul className="divide-y divide-hairline md:hidden" aria-label="Analysis history">
+          {data.map((prediction) => {
+            const used = new Set(prediction.inputsUsed);
+            return (
+              <li key={prediction.id} className="flex flex-col gap-2 px-4 py-3.5 text-sm">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <div className="font-semibold capitalize text-ink">{prediction.task}</div>
+                    <div className="text-xs text-ink-secondary">
+                      {shortDateTime(prediction.cutoffTime)}
+                    </div>
+                  </div>
+                  {prediction.status === 'done' ? (
+                    <RiskBadge probability={prediction.result?.probability ?? null} />
+                  ) : (
+                    <span className="text-xs capitalize text-ink-muted">{prediction.status}</span>
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <ChangeCell change={changes.get(prediction.id) ?? null} />
+                  {prediction.status === 'done' && (
+                    <Link
+                      to={`/predictions/${prediction.id}`}
+                      className="text-xs font-semibold text-accent-ink hover:underline"
+                    >
+                      Result →
+                    </Link>
+                  )}
+                </div>
+                <ModalityBadges
+                  availability={{
+                    ehr: used.has('ehr'),
+                    cxr: used.has('cxr'),
+                    notes: used.has('rr') || used.has('dn'),
+                  }}
+                />
+                <CommentCell prediction={prediction} stayId={stayId} />
+              </li>
+            );
+          })}
+        </ul>
+        <div className="hidden overflow-x-auto md:block">
+          <table className="w-full min-w-[1000px] text-sm">
             <thead>
               <tr className="table-head">
                 <th>Date</th>
@@ -630,6 +878,7 @@ function PredictionsTab({ stayId }: { stayId: string }) {
                 <th>Risk</th>
                 <th>Change from previous</th>
                 <th>Inputs used</th>
+                <th>Comment</th>
                 <th>Status</th>
                 <th />
               </tr>
@@ -660,6 +909,9 @@ function PredictionsTab({ stayId }: { stayId: string }) {
                           notes: used.has('rr') || used.has('dn'),
                         }}
                       />
+                    </td>
+                    <td className="px-4 py-2 align-top">
+                      <CommentCell prediction={prediction} stayId={stayId} />
                     </td>
                     <td className="px-4 py-2">
                       <span
@@ -692,5 +944,78 @@ function PredictionsTab({ stayId }: { stayId: string }) {
         </div>
       </Card>
     </div>
+  );
+}
+
+/** The doctor's comment on one analysis: read, add, edit or clear it in place. */
+function CommentCell({ prediction, stayId }: { prediction: Prediction; stayId: string }) {
+  const queryClient = useQueryClient();
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState(prediction.comment ?? '');
+  const save = useMutation({
+    mutationFn: (comment: string) =>
+      patchData<Prediction>(`/predictions/${prediction.id}/comment`, { comment }),
+    onSuccess: () => {
+      setEditing(false);
+      void queryClient.invalidateQueries({ queryKey: ['predictions', stayId] });
+      void queryClient.invalidateQueries({ queryKey: ['analyses'] });
+    },
+  });
+
+  if (!editing) {
+    return (
+      <div className="flex max-w-[260px] items-start gap-2">
+        {prediction.comment ? (
+          <p className="whitespace-pre-wrap break-words text-xs text-ink">{prediction.comment}</p>
+        ) : null}
+        <button
+          type="button"
+          onClick={() => {
+            setText(prediction.comment ?? '');
+            setEditing(true);
+          }}
+          className="flex-none text-xs font-semibold text-accent-ink hover:underline"
+          aria-label={prediction.comment ? 'Edit comment' : 'Add comment'}
+        >
+          {prediction.comment ? 'Edit' : 'Add comment'}
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <form
+      className="flex w-[260px] flex-col gap-1.5"
+      onSubmit={(e) => {
+        e.preventDefault();
+        save.mutate(text.trim());
+      }}
+    >
+      <textarea
+        aria-label="Comment on this analysis"
+        autoFocus
+        rows={3}
+        maxLength={ANALYSIS_COMMENT_MAX}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        className="field-input w-full resize-y text-xs"
+      />
+      <div className="flex items-center gap-1.5">
+        <Button type="submit" size="sm" variant="primary" disabled={save.isPending}>
+          {save.isPending ? 'Saving…' : 'Save'}
+        </Button>
+        <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(false)}>
+          Cancel
+        </Button>
+        <span className="tnum ml-auto text-xs text-ink-muted">
+          {text.length}/{ANALYSIS_COMMENT_MAX}
+        </span>
+      </div>
+      {save.error && (
+        <p role="alert" className="text-xs text-status-ink-critical">
+          {apiErrorMessage(save.error)}
+        </p>
+      )}
+    </form>
   );
 }

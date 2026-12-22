@@ -6,6 +6,8 @@ import {
   EHR_WINDOW_HOURS,
   NOTE_TYPES,
   NOTE_TYPES_BY_TASK,
+  ANALYSIS_MIN_RISK,
+  analysesFilter,
   analyzeEhrJson,
   analyzeFields,
   analyzeNote,
@@ -479,10 +481,32 @@ export function analyzeRoutes(
     historyReaders,
     asyncHandler(async (req, res) => {
       const { page, limit } = paginationQuery.parse(req.query);
-      const scope =
+      const filter = analysesFilter.safeParse(req.query);
+      if (!filter.success) {
+        throw ApiError.badRequest('INVALID_QUERY', 'Invalid analysis filters');
+      }
+      const { task, minRisk, from, to, sort } = filter.data;
+      const scope: Record<string, unknown> =
         req.user!.role === 'admin'
           ? { requestedBy: { $ne: null } }
           : { requestedBy: new Types.ObjectId(req.user!.id) };
+      if (task) scope.task = task;
+      if (minRisk) scope['result.probability'] = { $gte: ANALYSIS_MIN_RISK[minRisk] };
+      if (from || to) {
+        scope.createdAt = {
+          ...(from ? { $gte: new Date(from) } : {}),
+          ...(to ? { $lte: new Date(to) } : {}),
+        };
+      }
+      // Risk sorts keep runs without a result (queued, failed) at the end.
+      const order: Record<string, 1 | -1> =
+        sort === 'oldest'
+          ? { createdAt: 1, _id: 1 }
+          : sort === 'highest'
+            ? { hasRisk: -1, 'result.probability': -1, createdAt: -1, _id: -1 }
+            : sort === 'lowest'
+              ? { hasRisk: -1, 'result.probability': 1, createdAt: -1, _id: -1 }
+              : { createdAt: -1, _id: -1 };
 
       const [facet] = await PredictionModel.aggregate<{
         items: {
@@ -497,6 +521,7 @@ export function analyzeRoutes(
           error: string | null;
           createdAt: Date;
           requestedBy: Types.ObjectId | null;
+          comment?: string | null;
           patient: { pseudoId: string }[];
           requester: { name: string }[];
         }[];
@@ -512,7 +537,8 @@ export function analyzeRoutes(
           },
         },
         { $unwind: '$stay' },
-        { $sort: { createdAt: -1, _id: -1 } },
+        { $addFields: { hasRisk: { $cond: [{ $isNumber: '$result.probability' }, 1, 0] } } },
+        { $sort: order },
         {
           $facet: {
             items: [
@@ -558,6 +584,7 @@ export function analyzeRoutes(
         requestedBy: doc.requestedBy
           ? { id: String(doc.requestedBy), name: doc.requester[0]?.name ?? 'Unknown user' }
           : null,
+        comment: doc.comment ?? null,
       }));
 
       ok(res, items, { page, limit, total, totalPages: Math.ceil(total / limit) });

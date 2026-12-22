@@ -13,6 +13,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
 import { loadEnv, type Env } from '../src/config/env.js';
 import {
+  ActivityModel,
   AlertModel,
   ImageModel,
   NoteModel,
@@ -733,6 +734,127 @@ describe('POST /analyze — validation', () => {
     const third = await send();
     expect(third.status).toBe(429);
     expect(third.body.error.code).toBe('RATE_LIMITED');
+  });
+});
+
+// ── Analyses list: filters and sort ─────────────────────────────────────────
+
+describe('GET /analyses filters', () => {
+  const run = (task: 'mortality' | 'pneumonia') =>
+    analyze()
+      .field('task', task)
+      .field('notesJson', JSON.stringify([{ type: 'radiology', text: RADIOLOGY }]));
+
+  async function seedThree() {
+    const low = await predictionFor(await run('pneumonia'));
+    const high = await predictionFor(await run('mortality'));
+    const mid = await predictionFor(await run('pneumonia'));
+    // The stub always answers 0.4; give each run a distinct risk and day.
+    const day = 86_400_000;
+    const set = (id: unknown, probability: number, ageDays: number) =>
+      PredictionModel.collection.updateOne(
+        { _id: id as mongoose.Types.ObjectId },
+        {
+          $set: {
+            'result.probability': probability,
+            createdAt: new Date(Date.now() - ageDays * day),
+          },
+        },
+      );
+    await set(low._id, 0.1, 3);
+    await set(high._id, 0.8, 2);
+    await set(mid._id, 0.55, 1);
+    return { low: String(low._id), high: String(high._id), mid: String(mid._id) };
+  }
+
+  const list = (query: Record<string, string>) =>
+    request(app).get('/api/v1/analyses').query(query).set('Cookie', cookie);
+  const ids = (res: request.Response) =>
+    (res.body.data as { predictionId: string }[]).map((a) => a.predictionId);
+
+  it('filters by task, minimum risk and date range', async () => {
+    const { low, high, mid } = await seedThree();
+    expect(ids(await list({ task: 'pneumonia' }))).toEqual([mid, low]);
+    expect(ids(await list({ minRisk: 'high' }))).toEqual([mid, high]);
+    expect(ids(await list({ minRisk: 'critical' }))).toEqual([high]);
+    const from = new Date(Date.now() - 2.5 * 86_400_000).toISOString();
+    const to = new Date(Date.now() - 1.5 * 86_400_000).toISOString();
+    const ranged = await list({ from, to });
+    expect(ids(ranged)).toEqual([high]);
+    expect(ranged.body.meta.total).toBe(1);
+  });
+
+  it('sorts by date or by risk', async () => {
+    const { low, high, mid } = await seedThree();
+    expect(ids(await list({}))).toEqual([mid, high, low]);
+    expect(ids(await list({ sort: 'oldest' }))).toEqual([low, high, mid]);
+    expect(ids(await list({ sort: 'highest' }))).toEqual([high, mid, low]);
+    expect(ids(await list({ sort: 'lowest' }))).toEqual([low, mid, high]);
+  });
+
+  it('rejects an unknown filter value', async () => {
+    const res = await list({ sort: 'sideways' });
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('INVALID_QUERY');
+  });
+});
+
+// ── Comments on an analysis ──────────────────────────────────────────────────
+
+describe('PATCH /predictions/:id/comment', () => {
+  it('sets, lists and clears a comment, logging that it changed but not its text', async () => {
+    const doc = await predictionFor(
+      await analyze()
+        .field('task', 'pneumonia')
+        .field('notesJson', JSON.stringify([{ type: 'radiology', text: RADIOLOGY }])),
+    );
+    const url = `/api/v1/predictions/${String(doc._id)}/comment`;
+
+    const set = await request(app)
+      .patch(url)
+      .set('Cookie', cookie)
+      .send({ comment: '  Repeat film tomorrow.  ' });
+    expect(set.status).toBe(200);
+    expect(set.body.data.comment).toBe('Repeat film tomorrow.');
+
+    const listed = await request(app).get('/api/v1/analyses').set('Cookie', cookie);
+    expect(listed.body.data[0].comment).toBe('Repeat film tomorrow.');
+
+    const activity = await ActivityModel.find({ action: 'analysis.comment' }).lean();
+    expect(activity).toHaveLength(1);
+    expect(activity[0]!.summary).not.toContain('Repeat film');
+
+    const cleared = await request(app).patch(url).set('Cookie', cookie).send({ comment: '' });
+    expect(cleared.body.data.comment).toBeNull();
+  });
+
+  it("answers 404 on another doctor's analysis and 400 on an over-long comment", async () => {
+    const doc = await predictionFor(
+      await analyze()
+        .field('task', 'pneumonia')
+        .field('notesJson', JSON.stringify([{ type: 'radiology', text: RADIOLOGY }])),
+    );
+    const url = `/api/v1/predictions/${String(doc._id)}/comment`;
+    const tooLong = await request(app)
+      .patch(url)
+      .set('Cookie', cookie)
+      .send({ comment: 'x'.repeat(501) });
+    expect(tooLong.status).toBe(400);
+
+    await UserModel.create({
+      email: 'commenter@pneumovision.local',
+      passwordHash: await hashPassword(PASSWORD),
+      name: 'Dr Elsewhere',
+      role: 'doctor',
+    });
+    const login = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ email: 'commenter@pneumovision.local', password: PASSWORD });
+    const other = (login.headers['set-cookie'] as unknown as string[])
+      .map((c) => c.split(';')[0])
+      .join('; ');
+    const res = await request(app).patch(url).set('Cookie', other).send({ comment: 'Hi' });
+    expect(res.status).toBe(404);
   });
 });
 

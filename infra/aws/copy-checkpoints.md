@@ -132,3 +132,22 @@ instead of the fusion. It needs the 12 files listed in
 `services/inference/READERS.md` under `checkpoints/{mortality,pneumonia-48h}/...`
 (several GB). `deploy.sh` lists any that are missing. Fusion is the default and
 needs only the four files above.
+
+## Model performance page (optional)
+
+The site's Model performance page always shows the recorded test AUROCs. Its
+ROC and precision-recall curves, confidence intervals and reliability diagram
+come from one small file of **aggregate statistics only** (no per-patient
+scores), made on the credentialed machine that holds the data:
+
+```
+python -m tools.pv.performance --runs \
+    mortality=<mortality r3-fusion-001 run dir> \
+    pneumonia=<pneumonia-48h r3-fusion-001 run dir> \
+    --out checkpoints/performance/performance.json
+```
+
+Copy it to `~/PneumoVision/checkpoints/performance/performance.json` on the
+server and redeploy. The API mounts only that folder, read-only
+(`MODEL_PERFORMANCE_FILE`); without the file the page says the curves are not
+installed yet.

@@ -189,9 +189,13 @@ services:
       SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-admin@pneumovision.local}
       SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:?run infra/aws/bootstrap.sh first}
       SEED_CLINICIAN_PASSWORD: ''
+      # F10: aggregate test metrics (tools/pv/performance.py). Optional file.
+      MODEL_PERFORMANCE_FILE: /repo/model-performance/performance.json
     volumes:
       # Seeded and uploaded X-rays (DEMO_DATA_DIR=.demo-data under /repo).
       - api-data:/repo/.demo-data
+      # Only the metrics folder, never the weights beside it.
+      - ./checkpoints/performance:/repo/model-performance:ro
     read_only: true
     tmpfs:
       - /tmp

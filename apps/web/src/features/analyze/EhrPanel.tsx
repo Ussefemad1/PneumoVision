@@ -2,6 +2,7 @@ import { ANALYZE_LIMITS, parseEhrCsv, type ParsedEhrCsv } from '@pneumovision/sh
 
 import { readText } from '../../lib/files.js';
 import { Button } from '../../components/ui.jsx';
+import { CsvTemplateLink } from './CsvTemplateLink.jsx';
 
 /** Vitals come in as an uploaded CSV only: no hand-entered grid, no examples. */
 
@@ -21,7 +22,18 @@ export function EhrPanel({
   csv: CsvState | null;
   onCsv: (csv: CsvState | null) => void;
 }) {
-  return <EhrCsv csv={csv} onCsv={onCsv} />;
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-surface-2 px-3 py-2.5 text-xs text-ink-secondary">
+        <span>
+          Start from the template: one row per hour, <code>hour</code> 0 is the latest. Leave a cell
+          empty if nothing was charted.
+        </span>
+        <CsvTemplateLink />
+      </div>
+      <EhrCsv csv={csv} onCsv={onCsv} />
+    </div>
+  );
 }
 
 // ── CSV ──────────────────────────────────────────────────────────────────────

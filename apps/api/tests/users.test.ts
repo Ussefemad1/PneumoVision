@@ -309,6 +309,96 @@ describe('patient-first workflow', () => {
     ).toBe(403);
   });
 
+  it('lets a doctor edit their patient, logging which fields but not the values', async () => {
+    const doctor = await cookieFor('doctor@pv.local');
+    const created = await request(app)
+      .post('/api/v1/patients')
+      .set('Cookie', doctor)
+      .send({ name: 'Synthetic Person', bedLabel: '4', age: 61, sex: 'M' });
+    const stayId = created.body.data.stayId as string;
+
+    const res = await request(app)
+      .patch(`/api/v1/stays/${stayId}/patient`)
+      .set('Cookie', doctor)
+      .send({ name: 'Synthetic Renamed', age: 62, bedLabel: '9' });
+    expect(res.status).toBe(200);
+
+    const stay = await request(app).get(`/api/v1/stays/${stayId}`).set('Cookie', doctor);
+    expect(stay.body.data.patient.name).toBe('Synthetic Renamed');
+    expect(stay.body.data.patient.demographics).toEqual({ age: 62, sex: 'M' });
+    expect(stay.body.data.bedLabel).toBe('9');
+
+    const log = await ActivityModel.findOne({ action: 'patient.update' }).lean();
+    expect(log!.summary).not.toContain('Synthetic');
+
+    expect(
+      (await request(app).patch(`/api/v1/stays/${stayId}/patient`).set('Cookie', doctor).send({}))
+        .status,
+    ).toBe(400);
+  });
+
+  it('discharges a patient off the overview and readmits them', async () => {
+    const doctor = await cookieFor('doctor@pv.local');
+    const created = await request(app)
+      .post('/api/v1/patients')
+      .set('Cookie', doctor)
+      .send({ name: 'Synthetic Person', bedLabel: '4', age: 61, sex: 'M' });
+    const stayId = created.body.data.stayId as string;
+    const ward = (query?: Record<string, string>) =>
+      request(app)
+        .get('/api/v1/dashboard/ward')
+        .query(query ?? {})
+        .set('Cookie', doctor);
+
+    const off = await request(app)
+      .patch(`/api/v1/stays/${stayId}/status`)
+      .set('Cookie', doctor)
+      .send({ status: 'discharged' });
+    expect(off.status).toBe(200);
+    expect((await ward()).body.data.rows).toHaveLength(0);
+    const discharged = await ward({ status: 'discharged' });
+    expect(discharged.body.data.rows).toHaveLength(1);
+    expect(discharged.body.data.rows[0].name).toBe('Synthetic Person');
+    const stay = await request(app).get(`/api/v1/stays/${stayId}`).set('Cookie', doctor);
+    expect(stay.body.data.status).toBe('discharged');
+    expect(stay.body.data.dischargedAt).not.toBeNull();
+
+    await request(app)
+      .patch(`/api/v1/stays/${stayId}/status`)
+      .set('Cookie', doctor)
+      .send({ status: 'active' });
+    expect((await ward()).body.data.rows).toHaveLength(1);
+    expect(await ActivityModel.countDocuments({ action: 'patient.discharge' })).toBe(1);
+    expect(await ActivityModel.countDocuments({ action: 'patient.readmit' })).toBe(1);
+  });
+
+  it("does not let a doctor edit or discharge another doctor's patient", async () => {
+    const doctor = await cookieFor('doctor@pv.local');
+    const created = await request(app)
+      .post('/api/v1/patients')
+      .set('Cookie', doctor)
+      .send({ bedLabel: '4', age: 61, sex: 'M' });
+    const stayId = created.body.data.stayId as string;
+    await UserModel.create({
+      email: 'second@pv.local',
+      name: 'Dr Second',
+      role: 'doctor',
+      isActive: true,
+      passwordHash: await hashPassword(PASSWORD),
+    });
+    const other = await cookieFor('second@pv.local');
+    const edit = await request(app)
+      .patch(`/api/v1/stays/${stayId}/patient`)
+      .set('Cookie', other)
+      .send({ bedLabel: '1' });
+    expect(edit.status).toBe(404);
+    const discharge = await request(app)
+      .patch(`/api/v1/stays/${stayId}/status`)
+      .set('Cookie', other)
+      .send({ status: 'discharged' });
+    expect(discharge.status).toBe(404);
+  });
+
   it('seeds only the admin on the live site, once', async () => {
     const { seedAdmin } = await import('../src/demo/seed.js');
     const env = { ...suiteEnv, SEED_ADMIN_EMAIL: 'boot@pv.local' };

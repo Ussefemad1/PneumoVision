@@ -234,6 +234,8 @@ const predictionSchema = new Schema(
     },
     result: { type: resultSchema, default: null },
     error: { type: String, default: null },
+    /** The doctor's free-text comment. Never copied into logs or the activity log. */
+    comment: { type: String, trim: true, maxlength: 500, default: null },
   },
   { timestamps: true, strict: 'throw' },
 );

@@ -6,6 +6,8 @@ import {
   createPatientRequest,
   DEFAULT_WARD,
   paginationQuery,
+  updatePatientRequest,
+  updateStayStatusRequest,
   vitalsQuery,
   type CreatedPatient,
 } from '@pneumovision/shared';
@@ -118,6 +120,79 @@ export function clinicalRoutes(env: Env, imageUrlFor: (id: string) => string): R
       const body: CreatedPatient = { stayId: String(stay._id), pseudoId: patient.pseudoId };
       res.status(201);
       ok(res, body);
+    }),
+  );
+
+  /**
+   * A doctor corrects their patient's details: name, age and sex on the
+   * patient, the bed on the stay. Age and sex are stored together, so a
+   * patient with no demographics yet needs both at once.
+   */
+  router.patch(
+    '/stays/:stayId/patient',
+    clinical,
+    asyncHandler(async (req, res) => {
+      const stayId = objectIdParam(req, 'stayId');
+      assertNoOperators(req.body);
+      const input = updatePatientRequest.parse(req.body ?? {});
+      const owned = await ownedStay(req.user!, stayId);
+      const patient = await PatientModel.findById(owned.patientId);
+      if (!patient) throw ApiError.notFound('Patient');
+
+      if (input.name !== undefined) patient.name = input.name;
+      if (input.age !== undefined || input.sex !== undefined) {
+        const age = input.age ?? patient.demographics?.age;
+        const sex = input.sex ?? patient.demographics?.sex;
+        if (age === undefined || sex === undefined) {
+          throw ApiError.badRequest('INVALID_INPUT', 'Give both age and sex for this patient');
+        }
+        patient.demographics = { age, sex: sex };
+      }
+      await patient.save();
+      if (input.bedLabel !== undefined) {
+        await StayModel.updateOne({ _id: stayId }, { $set: { bedLabel: input.bedLabel } });
+      }
+
+      // Which fields changed, never their values.
+      await recordActivity(
+        req.user,
+        'patient.update',
+        `Edited patient ${patient.pseudoId} (${Object.keys(input).join(', ')})`,
+      );
+      ok(res, { stayId: String(stayId), pseudoId: patient.pseudoId });
+    }),
+  );
+
+  /** Discharge a stay (it leaves the overview and the active list) or readmit it. */
+  router.patch(
+    '/stays/:stayId/status',
+    clinical,
+    asyncHandler(async (req, res) => {
+      const stayId = objectIdParam(req, 'stayId');
+      assertNoOperators(req.body);
+      const { status } = updateStayStatusRequest.parse(req.body ?? {});
+      const owned = await ownedStay(req.user!, stayId);
+      if (owned.status === 'adhoc') {
+        throw ApiError.badRequest('INVALID_STATUS', 'A one-off analysis cannot be discharged');
+      }
+      if (owned.status !== status) {
+        await StayModel.updateOne(
+          { _id: stayId },
+          {
+            $set: {
+              status,
+              dischargedAt: status === 'discharged' ? new Date() : null,
+            },
+          },
+        );
+        const patient = await PatientModel.findById(owned.patientId).select('pseudoId').lean();
+        await recordActivity(
+          req.user,
+          status === 'discharged' ? 'patient.discharge' : 'patient.readmit',
+          `${status === 'discharged' ? 'Discharged' : 'Readmitted'} patient ${patient?.pseudoId ?? ''}`.trim(),
+        );
+      }
+      ok(res, { stayId: String(stayId), status });
     }),
   );
 

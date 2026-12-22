@@ -249,5 +249,23 @@ export const createPatientRequest = z
   .strict();
 export type CreatePatientRequest = z.infer<typeof createPatientRequest>;
 
+/** A doctor corrects a patient's details. Any subset; at least one field. */
+export const updatePatientRequest = z
+  .object({
+    name: patientName.optional(),
+    age: z.number().int().min(0).max(120).optional(),
+    sex: z.enum(['M', 'F']).optional(),
+    bedLabel: z.string().trim().min(1).max(20).optional(),
+  })
+  .strict()
+  .refine((v) => Object.keys(v).length > 0, 'Change at least one field');
+export type UpdatePatientRequest = z.infer<typeof updatePatientRequest>;
+
+/** Discharge a stay (it leaves the overview) or readmit it. */
+export const updateStayStatusRequest = z
+  .object({ status: z.enum(['active', 'discharged']) })
+  .strict();
+export type UpdateStayStatusRequest = z.infer<typeof updateStayStatusRequest>;
+
 export const createdPatient = z.object({ stayId: objectId, pseudoId });
 export type CreatedPatient = z.infer<typeof createdPatient>;

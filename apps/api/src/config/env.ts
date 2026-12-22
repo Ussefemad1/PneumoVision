@@ -94,6 +94,8 @@ const baseSchema = z.object({
   FIELD_ENCRYPTION_KEY_VERSION: z.coerce.number().int().positive().default(1),
   CSRF_SECRET: z.string().min(16).optional(),
   CHECKPOINT_DIR: z.string().optional(),
+  /** F10: aggregate test metrics from tools/pv/performance.py. Absent: page shows headline numbers only. */
+  MODEL_PERFORMANCE_FILE: z.string().optional(),
 });
 
 /** Vars the full stack cannot run without, but the demo never touches. */

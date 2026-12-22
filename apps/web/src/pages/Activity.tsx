@@ -17,7 +17,11 @@ const ACTION_LABEL: Record<ActivityAction, { label: string; chip: string }> = {
   'user.reset_password': { label: 'Password reset', chip: 'chip-accent' },
   'patient.assign': { label: 'Patient assigned', chip: 'chip-accent' },
   'patient.create': { label: 'Patient added', chip: 'chip-low' },
+  'patient.update': { label: 'Patient edited', chip: 'chip-accent' },
+  'patient.discharge': { label: 'Discharged', chip: 'chip-neutral' },
+  'patient.readmit': { label: 'Readmitted', chip: 'chip-accent' },
   'analysis.run': { label: 'Analysis', chip: 'chip-low' },
+  'analysis.comment': { label: 'Comment', chip: 'chip-neutral' },
   'prediction.run': { label: 'Prediction', chip: 'chip-low' },
 };
 

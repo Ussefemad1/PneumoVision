@@ -67,7 +67,10 @@ export function AnalyzePage() {
   }, []);
 
   // ── What would be sent ────────────────────────────────────────────────────
-  const csvRows = csv?.parsed ? csv.parsed.rows.length : 0;
+  // Blank template rows are gaps, not data.
+  const csvRows = csv?.parsed
+    ? csv.parsed.rows.filter((r) => Object.keys(r.values).length > 0).length
+    : 0;
   const hasEhr = csvRows > 0;
   const hasCxr = cxr !== null;
   const sendable = usableNotes(task, notes);
