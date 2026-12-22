@@ -56,3 +56,8 @@ export async function patchData<T>(url: string, body?: unknown): Promise<T> {
   const res = await api.patch<{ data: T }>(url, body ?? {});
   return res.data.data;
 }
+
+export async function deleteData<T>(url: string): Promise<T> {
+  const res = await api.delete<{ data: T }>(url);
+  return res.data.data;
+}

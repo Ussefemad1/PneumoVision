@@ -36,6 +36,7 @@ export const ACTIVITY_ACTIONS = [
   'patient.update',
   'patient.discharge',
   'patient.readmit',
+  'patient.delete',
   'analysis.run',
   'analysis.comment',
   'prediction.run',

@@ -20,6 +20,7 @@ const ACTION_LABEL: Record<ActivityAction, { label: string; chip: string }> = {
   'patient.update': { label: 'Patient edited', chip: 'chip-accent' },
   'patient.discharge': { label: 'Discharged', chip: 'chip-neutral' },
   'patient.readmit': { label: 'Readmitted', chip: 'chip-accent' },
+  'patient.delete': { label: 'Patient deleted', chip: 'chip-critical' },
   'analysis.run': { label: 'Analysis', chip: 'chip-low' },
   'analysis.comment': { label: 'Comment', chip: 'chip-neutral' },
   'prediction.run': { label: 'Prediction', chip: 'chip-low' },

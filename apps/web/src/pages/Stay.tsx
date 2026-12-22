@@ -10,9 +10,9 @@ import type {
 import { ANALYSIS_COMMENT_MAX, EHR_CONTINUOUS_VARIABLES } from '@pneumovision/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
-import { apiErrorMessage, getData, patchData } from '../lib/api.js';
+import { apiErrorMessage, deleteData, getData, patchData } from '../lib/api.js';
 import { cn } from '../lib/cn.js';
 import { shortDateTime } from '../lib/format.js';
 import { getSocket } from '../lib/socket.js';
@@ -210,7 +210,10 @@ function StayHeader({ stay }: { stay: StayDetail }) {
   );
 }
 
-/** Correct name, age, sex or bed. Only changed fields are sent. */
+/**
+ * Correct name, age, sex or bed (only changed fields are sent), or delete the
+ * patient for good after a confirmation.
+ */
 function EditPatientForm({
   stay,
   onDone,
@@ -231,6 +234,19 @@ function EditPatientForm({
     mutationFn: (body: UpdatePatientRequest) => patchData(`/stays/${stay.id}/patient`, body),
     onSuccess: onDone,
   });
+
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const remove = useMutation({
+    mutationFn: () => deleteData(`/stays/${stay.id}`),
+    onSuccess: () => {
+      queryClient.removeQueries({ queryKey: ['stay', stay.id] });
+      void queryClient.invalidateQueries();
+      void navigate('/patients', { replace: true });
+    },
+  });
+  const who = stay.patient.name ?? stay.patient.pseudoId;
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -311,10 +327,43 @@ function EditPatientForm({
         <Button type="button" variant="ghost" onClick={onCancel} className="h-[44px]">
           Cancel
         </Button>
+        {!confirmingDelete && (
+          <Button
+            type="button"
+            variant="danger"
+            onClick={() => setConfirmingDelete(true)}
+            className="h-[44px]"
+          >
+            Delete patient
+          </Button>
+        )}
       </div>
-      {save.error && (
+      {confirmingDelete && (
+        <div
+          role="alertdialog"
+          aria-label="Confirm delete"
+          className="note-critical flex flex-wrap items-center gap-3 px-3 py-2.5 text-sm sm:col-span-full"
+        >
+          <span className="flex-1">
+            <span aria-hidden="true">⚠ </span>
+            Delete <strong>{who}</strong> and all their data and analyses? This cannot be undone.
+          </span>
+          <Button
+            type="button"
+            variant="danger"
+            disabled={remove.isPending}
+            onClick={() => remove.mutate()}
+          >
+            {remove.isPending ? 'Deleting…' : 'Yes, delete'}
+          </Button>
+          <Button type="button" variant="ghost" onClick={() => setConfirmingDelete(false)}>
+            Keep patient
+          </Button>
+        </div>
+      )}
+      {(save.error ?? remove.error) && (
         <p role="alert" className="note-critical px-3 py-2 text-xs sm:col-span-full">
-          {apiErrorMessage(save.error)}
+          {apiErrorMessage(save.error ?? remove.error)}
         </p>
       )}
     </form>

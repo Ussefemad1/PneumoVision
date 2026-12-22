@@ -1,5 +1,5 @@
 import { createReadStream } from 'node:fs';
-import { stat } from 'node:fs/promises';
+import { rm, stat } from 'node:fs/promises';
 
 import {
   CLINICAL_ROLES,
@@ -160,6 +160,46 @@ export function clinicalRoutes(env: Env, imageUrlFor: (id: string) => string): R
         `Edited patient ${patient.pseudoId} (${Object.keys(input).join(', ')})`,
       );
       ok(res, { stayId: String(stayId), pseudoId: patient.pseudoId });
+    }),
+  );
+
+  /**
+   * A doctor deletes their patient for good: the stay with its vitals,
+   * images (files too), notes, analyses and alerts, then the patient record
+   * if no other stay uses it. The activity log keeps only the pseudo-ID.
+   */
+  router.delete(
+    '/stays/:stayId',
+    clinical,
+    asyncHandler(async (req, res) => {
+      const stayId = objectIdParam(req, 'stayId');
+      const owned = await ownedStay(req.user!, stayId);
+      const patient = await PatientModel.findById(owned.patientId).select('pseudoId').lean();
+
+      const images = await ImageModel.find({ stayId }).select('filePath').lean();
+      await Promise.all([
+        PredictionModel.deleteMany({ stayId }),
+        AlertModel.deleteMany({ stayId }),
+        VitalsModel.deleteMany({ 'meta.stayId': stayId }),
+        NoteModel.deleteMany({ stayId }),
+        ImageModel.deleteMany({ stayId }),
+      ]);
+      await Promise.all(
+        images.map((image) =>
+          rm(resolveImagePath(env, image.filePath), { force: true }).catch(() => undefined),
+        ),
+      );
+      await StayModel.deleteOne({ _id: stayId });
+      if ((await StayModel.countDocuments({ patientId: owned.patientId })) === 0) {
+        await PatientModel.deleteOne({ _id: owned.patientId });
+      }
+
+      await recordActivity(
+        req.user,
+        'patient.delete',
+        `Deleted patient ${patient?.pseudoId ?? ''}`.trim(),
+      );
+      ok(res, { stayId: String(stayId), deleted: true });
     }),
   );
 

@@ -6,7 +6,14 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { createApp } from '../src/app.js';
 import { loadEnv } from '../src/config/env.js';
-import { ActivityModel, PatientModel, StayModel, UserModel } from '../src/db/models.js';
+import {
+  ActivityModel,
+  PatientModel,
+  PredictionModel,
+  StayModel,
+  UserModel,
+  VitalsModel,
+} from '../src/db/models.js';
 import { hashPassword } from '../src/lib/password.js';
 import { createLogger } from '../src/lib/logger.js';
 import { loadKeys } from '../src/lib/tokens.js';
@@ -397,6 +404,54 @@ describe('patient-first workflow', () => {
       .set('Cookie', other)
       .send({ status: 'discharged' });
     expect(discharge.status).toBe(404);
+  });
+
+  it('deletes a patient with all their data, only for their own doctor', async () => {
+    const doctor = await cookieFor('doctor@pv.local');
+    const created = await request(app)
+      .post('/api/v1/patients')
+      .set('Cookie', doctor)
+      .send({ name: 'Synthetic Person', bedLabel: '4', age: 61, sex: 'M' });
+    const stayId = created.body.data.stayId as string;
+    const stay = await StayModel.findById(stayId).lean();
+    await VitalsModel.create({
+      ts: new Date(),
+      meta: { stayId: stay!._id, source: 'synthetic' },
+      values: { 'Heart Rate': 80 },
+    });
+    await PredictionModel.create({
+      stayId: stay!._id,
+      task: 'mortality',
+      cutoffTime: new Date(),
+      status: 'failed',
+      modelVersion: 'test',
+    });
+
+    await UserModel.create({
+      email: 'second@pv.local',
+      name: 'Dr Second',
+      role: 'doctor',
+      isActive: true,
+      passwordHash: await hashPassword(PASSWORD),
+    });
+    const other = await cookieFor('second@pv.local');
+    expect((await request(app).delete(`/api/v1/stays/${stayId}`).set('Cookie', other)).status).toBe(
+      404,
+    );
+    expect(await StayModel.countDocuments()).toBe(1);
+
+    const res = await request(app).delete(`/api/v1/stays/${stayId}`).set('Cookie', doctor);
+    expect(res.status).toBe(200);
+    expect(await StayModel.countDocuments()).toBe(0);
+    expect(await PatientModel.countDocuments()).toBe(0);
+    expect(await PredictionModel.countDocuments()).toBe(0);
+    expect(await VitalsModel.countDocuments()).toBe(0);
+    expect((await request(app).get(`/api/v1/stays/${stayId}`).set('Cookie', doctor)).status).toBe(
+      404,
+    );
+    const log = await ActivityModel.findOne({ action: 'patient.delete' }).lean();
+    expect(log!.summary).toMatch(/^Deleted patient PV-\d{6}$/);
+    expect(log!.summary).not.toContain('Synthetic');
   });
 
   it('seeds only the admin on the live site, once', async () => {
