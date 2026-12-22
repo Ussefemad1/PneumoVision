@@ -12,7 +12,7 @@ import { api, apiErrorMessage } from '../lib/api.js';
 import { cn } from '../lib/cn.js';
 import { relativeTime, shortDateTime } from '../lib/format.js';
 import { Icon } from '../components/icons.jsx';
-import { RiskBadge } from '../components/risk.jsx';
+import { ModalityBadges, RiskBadge } from '../components/risk.jsx';
 import { Button, Card, EmptyState, ErrorState, SkeletonRows } from '../components/ui.jsx';
 
 const PAGE_SIZE = 25;
@@ -370,7 +370,7 @@ function AnalysisCard({
             to={`/predictions/${analysis.predictionId}`}
             className="whitespace-nowrap text-xs font-semibold text-accent-ink hover:underline"
           >
-            Result →
+            View result
           </Link>
         )}
       </div>
@@ -423,20 +423,10 @@ function AnalysisRow({
         )}
       </td>
       <td className="px-3.5 py-3">
-        <div className="flex flex-wrap gap-1">
-          {TASK_SPEC[analysis.task].modalities.map((m) => {
-            const present = used.has(m);
-            return (
-              <span
-                key={m}
-                title={`${MODALITY_LABELS[m]}: ${present ? 'sent to the model' : 'missing'}`}
-                className={present ? 'badge-on' : 'badge-off'}
-              >
-                <span aria-hidden="true">{present ? '✓' : '✕'}</span>
-                {MODALITY_LABELS[m]}
-              </span>
-            );
-          })}
+        <div className="flex flex-wrap items-center gap-2.5">
+          <ModalityBadges
+            availability={{ ehr: used.has('EHR'), cxr: used.has('CXR'), notes: used.has('RR') }}
+          />
           {analysis.excludedCount > 0 && (
             <span
               title="Discharge notes are never sent to the models (outcome leakage)"
@@ -452,10 +442,9 @@ function AnalysisRow({
         <span
           title={analysis.error ?? undefined}
           className={cn(
-            'inline-flex h-6 items-center rounded-full px-2.5 text-xs font-semibold capitalize',
-            analysis.status === 'done' && 'chip-low',
-            analysis.status === 'failed' && 'chip-critical',
-            (analysis.status === 'queued' || analysis.status === 'running') && 'chip-neutral',
+            'capitalize text-ink-secondary',
+            analysis.status === 'failed' && 'font-semibold text-status-ink-critical',
+            analysis.status === 'running' && 'font-semibold text-ink',
           )}
         >
           {analysis.status}
@@ -468,7 +457,7 @@ function AnalysisRow({
               to={`/predictions/${analysis.predictionId}`}
               className="whitespace-nowrap text-xs font-semibold text-accent-ink hover:underline"
             >
-              Result →
+              View result
             </Link>
           )}
         </td>

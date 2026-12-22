@@ -162,7 +162,7 @@ export function Chip({
 export function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="min-w-0">
-      <dt className="text-xs uppercase tracking-wide text-ink-muted">{label}</dt>
+      <dt className="eyebrow">{label}</dt>
       <dd className="mt-0.5 truncate text-sm text-ink">{children}</dd>
     </div>
   );
@@ -183,9 +183,9 @@ export function Kpi({
   hint?: ReactNode | undefined;
 }) {
   return (
-    <div className="card flex flex-col gap-2.5 p-5">
+    <div className="kpi flex flex-col gap-1.5">
       <div className="eyebrow">{label}</div>
-      <div className="tnum text-[32px] font-bold leading-none tracking-[-0.02em] text-ink">
+      <div className="tnum kpi-value">
         {value}
       </div>
       {hint && <div className="text-xs text-ink-secondary">{hint}</div>}

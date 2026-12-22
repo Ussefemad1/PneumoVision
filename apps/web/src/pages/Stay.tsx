@@ -879,7 +879,7 @@ function PredictionsTab({ stayId }: { stayId: string }) {
                       to={`/predictions/${prediction.id}`}
                       className="text-xs font-semibold text-accent-ink hover:underline"
                     >
-                      Result →
+                      View result
                     </Link>
                   )}
                 </div>
@@ -958,7 +958,7 @@ function PredictionsTab({ stayId }: { stayId: string }) {
                           to={`/predictions/${prediction.id}`}
                           className="text-xs font-medium text-accent-ink hover:underline"
                         >
-                          Result →
+                          View result
                         </Link>
                       )}
                     </td>

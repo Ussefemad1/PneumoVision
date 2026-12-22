@@ -39,7 +39,7 @@ export function DashboardPage() {
 
   return (
     <div className="flex flex-col gap-[22px]">
-      <header>
+      <header className="overview-head">
         <h1 className="text-[28px] font-bold tracking-[-0.02em] text-ink">Dashboard</h1>
         <p className="mt-1.5 text-ink-secondary">
           Every active stay, highest risk first. Scores refresh automatically.
@@ -47,7 +47,7 @@ export function DashboardPage() {
       </header>
 
       {!isLoading && !error && all.length > 0 && (
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4">
+        <div className="kpi-strip">
           <Kpi label="Patients monitored" value={all.length} hint="Active stays" />
           <Kpi label="At risk" value={atRisk} hint="Either task at 50% or above" />
           <Kpi

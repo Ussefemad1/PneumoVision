@@ -37,52 +37,19 @@ export function LoginPage() {
   };
 
   return (
-    <div
-      className="relative grid min-h-screen place-items-center overflow-hidden px-6 py-10"
-      style={{
-        background:
-          'radial-gradient(ellipse 45% 55% at 50% 50%, var(--glow) 0%, transparent 100%), var(--surface-2)',
-      }}
-    >
-      <img
-        src="/brand/lungs-light.png"
-        alt=""
-        aria-hidden="true"
-        className="pointer-events-none absolute left-1/2 top-1/2 w-[1000px] max-w-none -translate-x-1/2 -translate-y-1/2 opacity-70 dark:hidden"
-      />
-      <img
-        src="/brand/lungs-dark.png"
-        alt=""
-        aria-hidden="true"
-        className="pointer-events-none absolute left-1/2 top-1/2 hidden w-[1000px] max-w-none -translate-x-1/2 -translate-y-1/2 opacity-45 dark:block"
-      />
-
-      <div className="relative flex w-full max-w-[440px] flex-col items-center gap-7">
-        <div
-          className="flex flex-col items-center gap-3.5 rounded-[28px] px-6 py-7 text-center min-[560px]:px-10"
-          style={{
-            background:
-              'radial-gradient(ellipse 60% 62% at 50% 50%, var(--halo) 45%, transparent 100%)',
-          }}
-        >
-          {/* Brand tile: fixed hexes, like LogoMark — the mark is brand, not theme. */}
-          <span
-            aria-hidden="true"
-            className="grid h-[68px] w-[68px] place-items-center rounded-[18px] bg-[#2f4156] dark:bg-[#1e2b39]"
-          >
-            <LogoMark size={44} onDark />
-          </span>
-          <h1 className="text-[46px] font-extrabold leading-none tracking-[-0.035em] text-ink min-[560px]:text-[64px]">
+    <div className="login">
+      <div className="login-film" aria-hidden="true" />
+      <div className="login-panel">
+        <div className="login-brand">
+          <LogoMark size={44} />
+          <h1>
             <Wordmark />
           </h1>
-          <p className="text-[17px] font-medium text-ink min-[560px]:text-[19px]">
-            See the reasoning behind every risk score.
-          </p>
+          <p>See the reasoning behind every risk score.</p>
         </div>
-
         <form
           onSubmit={onSubmit}
-          className="card flex w-full flex-col gap-[18px] rounded-[20px] p-7 min-[560px]:px-8"
+          className="flex w-full flex-col gap-[18px]"
         >
           <label className="flex flex-col gap-2 text-[13px] font-semibold text-ink" htmlFor="email">
             Email

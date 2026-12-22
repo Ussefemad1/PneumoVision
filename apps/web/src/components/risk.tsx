@@ -1,7 +1,7 @@
 import { percent } from '../lib/format.js';
 import { riskBand } from '../lib/risk.js';
 import { cn } from '../lib/cn.js';
-import { Chip } from './ui.jsx';
+import { Icon } from './icons.jsx';
 
 /**
  * Risk presentation.
@@ -20,17 +20,39 @@ export function RiskBadge({
   const band = riskBand(probability);
   if (probability === null || probability === undefined) {
     return (
-      <Chip className={cn('chip-neutral', className)} title="No analysis for this task yet">
+      <span className={cn('text-ink-muted', className)} title="No analysis for this task yet">
         Not scored
-      </Chip>
+      </span>
     );
   }
   return (
-    <Chip className={cn(band.chipClass, 'tnum', className)}>
-      <span aria-hidden="true">{band.icon}</span>
-      <span>{percent(probability)}</span>
-      <span className="opacity-80">{band.label}</span>
-    </Chip>
+    <span className={cn('risk-mark', band.band === 'critical' && 'risk-mark-critical', className)}>
+      <RiskSteps probability={probability} />
+      <span className="tnum font-bold">{percent(probability)}</span>
+      <span className="risk-mark-word">{band.label}</span>
+    </span>
+  );
+}
+
+const LEVEL = { low: 1, moderate: 2, high: 3, critical: 4 } as const;
+
+/** Four rising bars, filled up to the band: the level reads without colour. */
+export function RiskSteps({ probability }: { probability: number }) {
+  const band = riskBand(probability);
+  const level = LEVEL[band.band];
+  return (
+    <svg width="18" height="14" viewBox="0 0 18 14" aria-hidden="true" className="flex-none">
+      {[1, 2, 3, 4].map((n) => (
+        <rect
+          key={n}
+          x={(n - 1) * 5}
+          y={14 - (2 + n * 3)}
+          width="3"
+          height={2 + n * 3}
+          fill={n <= level ? 'var(--steps-on, ' + band.cssVar + ')' : 'var(--steps-off)'}
+        />
+      ))}
+    </svg>
   );
 }
 
@@ -124,29 +146,31 @@ export function ModalityBadges({
   className?: string | undefined;
 }) {
   const items = [
-    { key: 'ehr', label: 'EHR', present: availability.ehr },
-    { key: 'cxr', label: 'CXR', present: availability.cxr },
-    { key: 'notes', label: 'Notes', present: availability.notes },
-  ];
+    { key: 'ehr', label: 'Vitals', icon: 'pulse', present: availability.ehr },
+    { key: 'cxr', label: 'X-ray', icon: 'xray', present: availability.cxr },
+    { key: 'notes', label: 'Notes', icon: 'note', present: availability.notes },
+  ] as const;
+  const missing = items
+    .filter((item) => !item.present)
+    .map((item) => (item.key === 'cxr' ? 'X-ray' : item.label.toLowerCase()));
 
   return (
-    <div className={cn('flex flex-wrap gap-1', className)}>
+    <span className={cn('inline-flex items-center gap-2.5 whitespace-nowrap', className)}>
       {items.map((item) => (
         <span
           key={item.key}
+          role="img"
+          aria-label={`${item.label}: ${item.present ? 'available' : 'not available'}`}
           title={`${item.label}: ${item.present ? 'available' : 'not available'}`}
-          className={cn(
-            'inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs font-medium',
-            item.present
-              ? 'bg-surface-3 text-ink-secondary ring-1 ring-hairline'
-              : 'text-ink-muted ring-1 ring-dashed ring-hairline',
-          )}
+          className={item.present ? 'text-ink' : 'input-missing'}
         >
-          <span aria-hidden="true">{item.present ? '✓' : '✕'}</span>
-          {item.label}
+          <Icon name={item.icon} size={18} />
         </span>
       ))}
-    </div>
+      {missing.length > 0 && (
+        <span className="text-xs text-ink-muted">No {missing.join(' or ')}</span>
+      )}
+    </span>
   );
 }
 

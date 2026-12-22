@@ -157,7 +157,7 @@ export function PatientsPage() {
                       to={`/analyze/new?stayId=${row.stayId}`}
                       className="whitespace-nowrap text-xs font-semibold text-accent-ink hover:underline"
                     >
-                      New analysis →
+                      New analysis
                     </Link>
                   </div>
                   <dl className="grid grid-cols-2 gap-2 text-xs">
@@ -237,7 +237,7 @@ export function PatientsPage() {
                           to={`/analyze/new?stayId=${row.stayId}`}
                           className="text-xs font-semibold text-accent-ink hover:underline"
                         >
-                          New analysis →
+                          New analysis
                         </Link>
                       </td>
                     </tr>
