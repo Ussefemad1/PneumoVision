@@ -704,15 +704,15 @@ select {
   }
 
   .film-lungs {
-    /* Phones: the text needs the whole banner, so no dots behind it. */
+    /* Only beside the text, never behind it: shown once there is room. */
     display: none;
     position: absolute;
     inset: 0 0 0 auto;
     z-index: -1;
-    width: 54%;
+    width: calc(100% - 610px);
     height: 100%;
     background: radial-gradient(closest-side, rgba(28, 84, 190, 0.32), transparent);
-    mask-image: linear-gradient(90deg, transparent, #000 45%);
+    mask-image: linear-gradient(90deg, transparent, #000 20%);
   }
 
   .film-band :is(h1, .big-number) {
@@ -721,6 +721,12 @@ select {
 
   .film-band :is(p, .eyebrow, .text-xs) {
     color: #c5d2dd;
+  }
+
+  @media (min-width: 1200px) {
+    .film-lungs {
+      display: block;
+    }
   }
 
   .film-image {
@@ -786,10 +792,6 @@ select {
     .film-band {
       margin: -16px 0 0;
       padding: 40px 36px 34px;
-    }
-
-    .film-lungs {
-      display: block;
     }
 
     .result {
