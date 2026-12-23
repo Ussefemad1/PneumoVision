@@ -155,12 +155,6 @@ export function HelpPage() {
           </section>
         </div>
       </Card>
-
-      <p className="px-4 text-xs text-ink-muted">
-        Background radiograph: Institute for Diagnostic and Interventional Radiology, Hannover
-        Medical School, COVID-19 image repository, CC BY 3.0, recoloured. It is not one of your
-        patients.
-      </p>
     </div>
   );
 }

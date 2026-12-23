@@ -4,9 +4,10 @@ import { Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../app/auth.jsx';
 import { apiErrorMessage } from '../lib/api.js';
 import { Button } from '../components/ui.jsx';
+import { DotLungs } from '../components/DotLungs.jsx';
 import { LogoMark, Wordmark } from '../components/Logo.jsx';
 
-/** Sign-in: a real radiograph fills the page beside the form (credited on Help). */
+/** Sign-in: lungs made of dots gather on the left, the form sits on the right. */
 export function LoginPage() {
   const { user, isLoading, login } = useAuth();
   const navigate = useNavigate();
@@ -29,7 +30,7 @@ export function LoginPage() {
 
   return (
     <div className="login">
-      <div className="login-film" aria-hidden="true" />
+      <DotLungs fit="contain" duration={2600} className="login-film" />
       <div className="login-panel">
         <div className="login-brand">
           <LogoMark size={44} />

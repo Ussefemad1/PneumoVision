@@ -7,6 +7,7 @@ import { apiErrorMessage, getData } from '../lib/api.js';
 import { cn } from '../lib/cn.js';
 import { percent, shortDateTime } from '../lib/format.js';
 
+import { DotLungs } from '../components/DotLungs.jsx';
 import { ModalityBadges, RiskBadge } from '../components/risk.jsx';
 import { Card, EmptyState, ErrorState, Kpi, SkeletonRows } from '../components/ui.jsx';
 
@@ -40,6 +41,7 @@ export function DashboardPage() {
   return (
     <div className="flex flex-col gap-[22px]">
       <header className="film-band">
+        <DotLungs fit="cover" duration={1500} className="film-lungs" />
         <h1 className="page-title">Dashboard</h1>
         <p className="mt-1.5">
           Every active stay, highest risk first. Scores refresh automatically.
