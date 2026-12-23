@@ -46,7 +46,7 @@ export function DashboardPage() {
         </p>
 
         {!isLoading && !error && all.length > 0 && (
-          <div className="mt-8 flex flex-wrap gap-x-14 gap-y-6">
+          <div className="mt-8 flex flex-wrap gap-x-8 gap-y-6 min-[900px]:gap-x-14">
             <Kpi label="Patients monitored" value={all.length} hint="Active stays" />
             <Kpi label="At risk" value={atRisk} hint="Either task at 50% or above" />
             <Kpi

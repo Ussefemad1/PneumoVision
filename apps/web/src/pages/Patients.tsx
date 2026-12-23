@@ -216,7 +216,7 @@ export function PatientsPage() {
                 <tbody>
                   {rows.map((row) => (
                     <tr key={row.stayId} className="border-t border-hairline hover:bg-softer">
-                      <td className="whitespace-nowrap px-2 py-3 min-[1400px]:px-3.5 pl-5">
+                      <td className="whitespace-nowrap px-2 py-3 pl-5 min-[1400px]:pr-3.5">
                         <Link
                           to={`/stays/${row.stayId}`}
                           className="font-semibold text-ink hover:underline"
@@ -248,7 +248,7 @@ export function PatientsPage() {
                       <td className="whitespace-nowrap px-2 py-3 min-[1400px]:px-3.5 max-[1399px]:hidden text-xs text-ink-secondary">
                         {row.lastScoredAt ? relativeTime(row.lastScoredAt) : 'No analyses yet'}
                       </td>
-                      <td className="whitespace-nowrap px-2 py-3 min-[1400px]:px-3.5 pr-5 text-right">
+                      <td className="whitespace-nowrap px-2 py-3 pr-5 min-[1400px]:pl-3.5 text-right">
                         <Link
                           to={`/analyze/new?stayId=${row.stayId}`}
                           className="text-xs font-semibold text-accent-ink hover:underline"

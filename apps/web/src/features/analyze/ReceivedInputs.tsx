@@ -52,7 +52,7 @@ export function ReceivedInputs({ prediction }: { prediction: Prediction }) {
                   <img
                     src={image.url}
                     alt="Chest X-ray the model received"
-                    className="film-image h-72 w-72 bg-black object-contain"
+                    className="film-image h-72 w-72 rounded-lg bg-black object-contain"
                   />
                 )}
               </div>

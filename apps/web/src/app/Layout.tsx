@@ -123,9 +123,9 @@ export function Layout() {
       <nav
         aria-label="Main"
         className={cn(
-          'film-rail flex flex-wrap items-center gap-2 border-b border-white/[0.08] bg-sidebar p-3 print:hidden',
-          'min-[900px]:sticky min-[900px]:top-0 min-[900px]:h-screen min-[900px]:w-[248px]',
-          'min-[900px]:border-b-0 min-[900px]:border-r min-[900px]:border-r-white/[0.08]',
+          'film-rail flex flex-wrap items-center gap-2 rounded-b-[24px] bg-sidebar p-3 print:hidden',
+          'min-[900px]:sticky min-[900px]:top-3 min-[900px]:my-3 min-[900px]:ml-3 min-[900px]:h-[calc(100vh-24px)] min-[900px]:w-[248px]',
+          'min-[900px]:rounded-[24px]',
           'min-[900px]:flex-none min-[900px]:flex-col min-[900px]:flex-nowrap',
           'min-[900px]:items-stretch min-[900px]:gap-0 min-[900px]:overflow-y-auto min-[900px]:px-4 min-[900px]:py-5',
         )}
@@ -206,7 +206,7 @@ export function Layout() {
         id="main"
         ref={mainRef}
         tabIndex={-1}
-        className="flex w-full min-w-0 max-w-[1440px] flex-1 flex-col gap-[22px] px-4 py-6 min-[900px]:px-10 min-[900px]:py-7 focus:outline-none print:p-0"
+        className="flex w-full min-w-0 max-w-[1440px] flex-1 flex-col gap-[22px] px-4 py-6 min-[900px]:px-6 min-[900px]:py-7 focus:outline-none print:p-0"
       >
         <div className="min-w-0 flex-1">
           <Outlet />
