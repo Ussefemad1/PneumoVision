@@ -74,12 +74,14 @@ export default {
         },
       },
       borderColor: { DEFAULT: 'var(--border)' },
-      // Added as new keys rather than remapping md/lg/xl: remapping would
-      // silently reshape every existing rounded-lg well and badge, where 16px
-      // is far too round, and the diff would be invisible in review.
+      // One set of curves: panels 20px, controls 12px, small wells in between.
       borderRadius: {
-        card: 'var(--radius-card)', // 16px — card-level surfaces
-        control: 'var(--radius-control)', // 10px — buttons, inputs, pills
+        DEFAULT: '8px',
+        md: '10px',
+        lg: '14px',
+        xl: '18px',
+        card: 'var(--radius-card)',
+        control: 'var(--radius-control)',
       },
       // A per-theme shadow is not expressible here (the config is static), so
       // it comes from a variable that dark mode redefines. That value is a
