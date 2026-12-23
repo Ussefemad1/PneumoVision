@@ -6,8 +6,8 @@ import { riskBand } from '../../lib/risk.js';
 
 /**
  * The printed analysis report (Print / save as PDF), laid out like a clinical
- * report: letterhead, patient block, a lab-style result table with reference
- * ranges, the data analysed, interpretation, clinician notes and sign-off.
+ * report: letterhead, patient block, the result with its reference ranges and
+ * scale, the data analysed, interpretation, clinician notes and sign-off.
  *
  * Hidden on screen; in print the screen view is hidden, so the PDF is exactly
  * this. `@page { margin: 0 }` (index.css) drops the browser's own header and
@@ -25,22 +25,30 @@ export interface ReportSource {
   share: number | null;
 }
 
-const NAVY = '#1f3a5f';
-const RULE = '#c9d1db';
+/*
+ * Fixed colours, not theme tokens: paper is white, so a report printed from
+ * the dark theme must look the same as one printed from the light theme.
+ */
+const INK = '#0a131c';
+const MUTED = '#4a5865';
+const RULE = '#d3dae1';
+const PANEL = '#f0f3f6';
+const COBALT = '#1446c8';
 
+/** `fill` is for bars and blocks; `ink` is dark enough for type on white. */
 const BANDS = [
-  { label: 'Low', icon: '●', range: 'below 25%', from: 0, to: 0.25 },
-  { label: 'Moderate', icon: '◆', range: '25% to 49.9%', from: 0.25, to: 0.5 },
-  { label: 'High', icon: '▲', range: '50% to 69.9%', from: 0.5, to: 0.7 },
-  { label: 'Critical', icon: '■', range: '70% and above', from: 0.7, to: 1 },
+  { label: 'Low', range: 'below 25%', from: 0, to: 0.25, fill: '#1d8a4a', ink: '#17703c' },
+  {
+    label: 'Moderate',
+    range: '25% to 49.9%',
+    from: 0.25,
+    to: 0.5,
+    fill: '#c27c00',
+    ink: '#8a5800',
+  },
+  { label: 'High', range: '50% to 69.9%', from: 0.5, to: 0.7, fill: '#d9541e', ink: '#b03f10' },
+  { label: 'Critical', range: '70% and above', from: 0.7, to: 1, fill: '#c4161f', ink: '#b3141d' },
 ] as const;
-
-const BAND_FILL: Record<string, string> = {
-  Low: 'var(--status-good)',
-  Moderate: 'var(--status-warning)',
-  High: 'var(--status-serious)',
-  Critical: 'var(--status-critical)',
-};
 
 const TASK_TEXT = {
   mortality: {
@@ -76,21 +84,37 @@ function joinNames(names: string[]): string {
 
 function SectionTitle({ children }: { children: React.ReactNode }) {
   return (
-    <h2
-      className="mb-2 mt-5 border-b pb-1 text-[8.5pt] font-bold uppercase tracking-[0.12em]"
-      style={{ color: NAVY, borderColor: NAVY }}
-    >
-      {children}
-    </h2>
+    <h2 className="mb-1.5 mt-[6mm] font-display text-[14pt] font-bold leading-none">{children}</h2>
   );
 }
 
 function Field({ label, value }: { label: string; value: React.ReactNode }) {
   return (
-    <div className="flex gap-2 py-[3px]">
-      <dt className="w-[34mm] shrink-0 text-[8.5pt] text-[#55606e]">{label}</dt>
-      <dd className="text-[9.5pt] font-medium">{value}</dd>
+    <div className="flex gap-2 py-[2.5px]">
+      <dt className="w-[31mm] shrink-0" style={{ color: MUTED }}>
+        {label}
+      </dt>
+      <dd className="font-semibold">{value}</dd>
     </div>
+  );
+}
+
+/** The app's level meter: four rising bars, filled up to the band. */
+function Meter({ level, colour }: { level: number; colour: string }) {
+  return (
+    <svg width="15" height="12" viewBox="0 0 18 14" aria-hidden="true" className="flex-none">
+      {BANDS.map((b, i) => (
+        <rect
+          key={b.label}
+          x={i * 4.75}
+          y={14 - (5 + i * 3)}
+          width="3.5"
+          height={5 + i * 3}
+          rx="0.75"
+          fill={i <= level ? colour : RULE}
+        />
+      ))}
+    </svg>
   );
 }
 
@@ -107,12 +131,16 @@ export function PrintReport({
 }) {
   const result = prediction.result!;
   const band = riskBand(result.probability);
+  const level = BANDS.findIndex((b) => b.label === band.label);
+  const tone = BANDS[level] ?? BANDS[0];
   const task = TASK_TEXT[prediction.task];
   const patient = stay?.patient;
   const demographics = patient?.demographics;
   const reportId = `PV-R-${prediction.id.slice(-8).toUpperCase()}`;
   const received = result.received;
-  const used = sources.filter((s) => s.present).map((s) => s.label.toLowerCase());
+  const used = sources
+    .filter((s) => s.present)
+    .map((s) => s.label.charAt(0).toLowerCase() + s.label.slice(1));
   const markerLeft = `${Math.min(99, Math.max(1, result.probability * 100))}%`;
 
   const detail = (key: Modality): string => {
@@ -132,37 +160,37 @@ export function PrintReport({
   return (
     <article
       aria-label="Printable analysis report"
-      className="hidden bg-white px-[16mm] pb-[12mm] pt-[13mm] font-sans text-[9.5pt] leading-snug text-[#1a1f26] [print-color-adjust:exact] print:block"
+      className="hidden bg-white px-[16mm] pb-[10mm] pt-[13mm] font-sans text-[10.5pt] leading-snug [print-color-adjust:exact] print:block"
+      style={{ color: INK }}
     >
       {/* Letterhead */}
       <header className="flex items-start justify-between">
         <div className="flex items-center gap-3">
-          <LogoMark size={34} />
+          <LogoMark size={40} />
           <div>
-            <div className="text-[15pt] font-extrabold tracking-[-0.01em]" style={{ color: NAVY }}>
-              PneumoVision
+            <div className="font-display text-[21pt] font-extrabold leading-none">
+              Pneumo<span style={{ color: COBALT }}>Vision</span>
             </div>
-            <div className="text-[8.5pt] text-[#55606e]">Clinical decision support</div>
+            <div className="mt-1" style={{ color: MUTED }}>
+              Clinical decision support
+            </div>
           </div>
         </div>
-        <div className="text-right">
-          <div className="text-[12pt] font-bold" style={{ color: NAVY }}>
-            Risk Assessment Report
+        <div className="text-right" style={{ color: MUTED }}>
+          <div className="font-display text-[15pt] font-bold leading-none" style={{ color: INK }}>
+            Risk assessment report
           </div>
-          <div className="mt-0.5 text-[8.5pt] text-[#55606e]">
-            Report no. <span className="font-semibold text-[#1a1f26]">{reportId}</span>
+          <div className="mt-1.5">
+            Report no. <span style={{ color: INK }}>{reportId}</span>
           </div>
-          <div className="text-[8.5pt] text-[#55606e]">
-            Issued {fullDate(new Date().toISOString())}
-          </div>
+          <div>Issued {fullDate(new Date().toISOString())}</div>
         </div>
       </header>
-      <div className="mt-3 h-[3px]" style={{ background: NAVY }} />
 
       {/* Patient and request */}
       <section
-        className="mt-4 grid grid-cols-2 gap-x-8 rounded-[3px] border px-4 py-3"
-        style={{ borderColor: RULE }}
+        className="mt-[6mm] grid grid-cols-2 gap-x-6 rounded-[14px] px-5 py-3"
+        style={{ background: PANEL }}
       >
         <dl>
           <Field label="Patient name" value={patient?.name ?? 'Not recorded'} />
@@ -192,95 +220,92 @@ export function PrintReport({
       </section>
 
       {/* Result */}
-      <SectionTitle>Result</SectionTitle>
-      <table className="w-full border-collapse text-[9.5pt]">
-        <thead>
-          <tr className="text-left text-[8pt] uppercase tracking-[0.06em] text-[#55606e]">
-            <th className="border-b py-1.5 pr-3 font-semibold" style={{ borderColor: RULE }}>
-              Assessment
-            </th>
-            <th className="border-b py-1.5 pr-3 font-semibold" style={{ borderColor: RULE }}>
-              Result
-            </th>
-            <th className="border-b py-1.5 pr-3 font-semibold" style={{ borderColor: RULE }}>
-              Category
-            </th>
-            <th className="border-b py-1.5 font-semibold" style={{ borderColor: RULE }}>
-              Reference
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td className="py-2.5 pr-3 align-top font-semibold">{task.title}</td>
-            <td className="tnum py-2.5 pr-3 align-top text-[16pt] font-bold leading-none">
-              {percent(result.probability)}
-            </td>
-            <td className="py-2.5 pr-3 align-top">
-              <span
-                className="inline-flex items-center gap-1.5 rounded-[3px] border px-2 py-0.5 text-[9.5pt] font-bold"
-                style={{ borderColor: band.cssVar, color: band.inkVar }}
-              >
-                <span aria-hidden="true">{band.icon}</span>
-                {band.label.toUpperCase()}
+      <section
+        aria-label="Result"
+        className="mt-[5mm] rounded-[14px] border px-5 pb-3 pt-4"
+        style={{ borderColor: RULE }}
+      >
+        <div className="flex items-end justify-between gap-8">
+          <div>
+            <h2 className="font-semibold">{task.title}</h2>
+            <div className="mt-2 flex items-end gap-4">
+              <span className="font-display text-[54pt] font-extrabold leading-[0.8]">
+                {percent(result.probability)}
               </span>
-            </td>
-            <td className="py-2.5 align-top text-[8.5pt] leading-[1.45] text-[#55606e]">
-              {BANDS.map((b) => (
-                <div key={b.label}>
-                  <span aria-hidden="true">{b.icon} </span>
-                  {b.label}: {b.range}
-                </div>
+              <span
+                className="inline-flex items-center gap-2 rounded-[10px] px-3 py-1.5 font-display text-[14pt] font-bold leading-none"
+                style={
+                  band.band === 'critical'
+                    ? { background: tone.ink, color: '#ffffff' }
+                    : { background: PANEL, color: tone.ink }
+                }
+              >
+                <Meter level={level} colour={band.band === 'critical' ? '#ffffff' : tone.fill} />
+                {band.label} risk
+              </span>
+            </div>
+          </div>
+          <table className="text-[9.5pt] leading-[1.5]">
+            <caption className="text-left" style={{ color: MUTED }}>
+              Reference ranges
+            </caption>
+            <tbody>
+              {BANDS.map((b, i) => (
+                <tr
+                  key={b.label}
+                  className={i === level ? 'font-bold' : undefined}
+                  style={{ color: i === level ? INK : MUTED }}
+                >
+                  <th scope="row" className="pr-5 text-left font-[inherit]">
+                    {b.label}
+                  </th>
+                  <td>{b.range}</td>
+                </tr>
               ))}
-            </td>
-          </tr>
-        </tbody>
-      </table>
+            </tbody>
+          </table>
+        </div>
 
-      {/* Risk scale */}
-      <div className="mt-2">
-        <div className="relative h-[9px] w-full overflow-hidden rounded-[2px]">
-          <div className="flex h-full w-full">
-            {BANDS.map((b) => (
+        {/* Risk scale, drawn to the true width of each range */}
+        <div className="relative mt-5" aria-hidden="true">
+          <div className="flex gap-[3px]">
+            {BANDS.map((b, i) => (
               <div
                 key={b.label}
-                className="h-full"
+                className="h-[9px] rounded-full"
                 style={{
                   width: `${(b.to - b.from) * 100}%`,
-                  background: BAND_FILL[b.label],
-                  opacity: 0.85,
+                  background: i === level ? b.fill : RULE,
                 }}
               />
             ))}
           </div>
-        </div>
-        <div className="relative h-[14px]">
           <div
-            className="absolute top-0 -translate-x-1/2 text-[9pt] leading-none"
-            style={{ left: markerLeft, color: NAVY }}
-            aria-hidden="true"
-          >
-            ▲
-          </div>
+            className="absolute -top-[5px] h-[19px] w-[4px] -translate-x-1/2 rounded-[2px] outline outline-2 outline-white"
+            style={{ left: markerLeft, background: INK }}
+          />
         </div>
-        <div className="tnum flex justify-between text-[7.5pt] text-[#55606e]">
-          <span>0%</span>
-          <span>25%</span>
-          <span>50%</span>
-          <span>70%</span>
-          <span>100%</span>
+        <div className="relative mt-1.5 h-[13pt] text-[9pt]" style={{ color: MUTED }}>
+          <span className="absolute left-0">0%</span>
+          {[25, 50, 70].map((at) => (
+            <span key={at} className="absolute -translate-x-1/2" style={{ left: `${at}%` }}>
+              {at}%
+            </span>
+          ))}
+          <span className="absolute right-0">100%</span>
         </div>
-      </div>
+      </section>
 
       {/* Data analysed */}
       <SectionTitle>Data analysed</SectionTitle>
-      <table className="w-full border-collapse text-[9pt]">
+      <table className="w-full border-collapse">
         <thead>
-          <tr className="text-left text-[8pt] uppercase tracking-[0.06em] text-[#55606e]">
-            {['Input', 'Status', 'Details', 'On its own', 'Weight in result'].map((h) => (
+          <tr className="text-left text-[9.5pt]" style={{ color: MUTED }}>
+            {['Input', 'Details', 'On its own', 'Weight in result'].map((h) => (
               <th
                 key={h}
-                className="border-b py-1.5 pr-3 font-semibold"
+                scope="col"
+                className="border-b py-1.5 pr-3 font-normal"
                 style={{ borderColor: RULE }}
               >
                 {h}
@@ -290,19 +315,41 @@ export function PrintReport({
         </thead>
         <tbody>
           {sources.map((s) => {
-            const own = s.estimate === null ? null : riskBand(s.estimate);
+            const own = s.present && s.estimate !== null ? riskBand(s.estimate) : null;
+            const share = s.present ? s.share : null;
             return (
               <tr key={s.key} className="border-b" style={{ borderColor: RULE }}>
-                <td className="py-1.5 pr-3 font-medium">{s.label}</td>
-                <td className="py-1.5 pr-3">{s.present ? 'Analysed' : 'Not provided'}</td>
-                <td className="py-1.5 pr-3 text-[#55606e]">{s.present ? detail(s.key) : 'None'}</td>
-                <td className="tnum py-1.5 pr-3">
-                  {s.present && s.estimate !== null && own
-                    ? `${percent(s.estimate)} (${own.label.toLowerCase()})`
-                    : 'N/A'}
+                <td className="py-2 pr-3 font-semibold">{s.label}</td>
+                <td className="py-2 pr-3" style={{ color: MUTED }}>
+                  {s.present ? detail(s.key) : 'Not provided'}
                 </td>
-                <td className="tnum py-1.5">
-                  {s.present && s.share !== null ? percent(s.share) : 'N/A'}
+                <td className="py-2 pr-3">
+                  {own && s.estimate !== null ? (
+                    <>
+                      <strong>{percent(s.estimate)}</strong> {own.label}
+                    </>
+                  ) : (
+                    'N/A'
+                  )}
+                </td>
+                <td className="w-[46mm] py-2">
+                  {share === null ? (
+                    'N/A'
+                  ) : (
+                    <span className="flex items-center gap-3">
+                      <span
+                        className="h-[7px] flex-1 overflow-hidden rounded-full"
+                        style={{ background: PANEL }}
+                        aria-hidden="true"
+                      >
+                        <span
+                          className="block h-full rounded-full"
+                          style={{ width: `${share * 100}%`, background: COBALT }}
+                        />
+                      </span>
+                      <span className="w-[11mm] text-right">{percent(share)}</span>
+                    </span>
+                  )}
                 </td>
               </tr>
             );
@@ -312,7 +359,7 @@ export function PrintReport({
 
       {/* Interpretation */}
       <SectionTitle>Interpretation</SectionTitle>
-      <p className="text-[9.5pt] leading-[1.55]">
+      <p className="leading-[1.5]">
         The estimated risk of {task.outcome} is <strong>{percent(result.probability)}</strong>, in
         the <strong>{band.label.toLowerCase()}</strong> risk category. The estimate is based on{' '}
         {used.length ? joinNames(used) : 'no inputs'}.
@@ -328,20 +375,23 @@ export function PrintReport({
       {/* Clinician notes */}
       <SectionTitle>Clinician notes</SectionTitle>
       {prediction.comment ? (
-        <p className="whitespace-pre-wrap text-[9.5pt] leading-[1.55]">{prediction.comment}</p>
+        <p className="whitespace-pre-wrap leading-[1.5]">{prediction.comment}</p>
       ) : (
-        <div aria-hidden="true">
-          {[0, 1, 2].map((i) => (
-            <div key={i} className="h-[8mm] border-b" style={{ borderColor: RULE }} />
-          ))}
-        </div>
+        <div
+          aria-hidden="true"
+          className="h-[24mm] rounded-[14px] border"
+          style={{ borderColor: RULE }}
+        />
       )}
 
       {/* Sign-off */}
-      <section className="mt-8 grid grid-cols-3 gap-8 text-[8.5pt] text-[#55606e]">
+      <section
+        className="mt-[5mm] grid break-inside-avoid grid-cols-3 gap-8"
+        style={{ color: MUTED }}
+      >
         {['Reviewed by', 'Signature', 'Date'].map((label) => (
           <div key={label}>
-            <div className="h-[9mm] border-b border-[#1a1f26]" />
+            <div className="h-[9mm] border-b" style={{ borderColor: INK }} />
             <div className="mt-1">{label}</div>
           </div>
         ))}
@@ -349,18 +399,15 @@ export function PrintReport({
 
       {/* Footer */}
       <footer
-        className="mt-8 border-t pt-2 text-[7.5pt] leading-[1.5] text-[#55606e]"
-        style={{ borderColor: RULE }}
+        className="mt-[6mm] flex break-inside-avoid items-end justify-between gap-10 border-t pt-2 text-[9pt] leading-[1.4]"
+        style={{ borderColor: RULE, color: MUTED }}
       >
         <p>
-          <strong className="text-[#1a1f26]">For clinical decision support only.</strong> This
-          report is generated by PneumoVision, a research prototype. It is not a diagnosis and must
-          be interpreted together with the clinical picture by a qualified clinician.
+          <strong style={{ color: INK }}>For clinical decision support only.</strong> This report is
+          generated by PneumoVision, a research prototype. It is not a diagnosis and must be
+          interpreted together with the clinical picture by a qualified clinician.
         </p>
-        <div className="mt-1 flex justify-between">
-          <span>Report no. {reportId}</span>
-          <span>Page 1 of 1</span>
-        </div>
+        <span className="whitespace-nowrap">{reportId}</span>
       </footer>
     </article>
   );

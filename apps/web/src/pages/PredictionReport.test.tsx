@@ -160,7 +160,8 @@ describe('PredictionReportPage, as a doctor reads it', () => {
   it('shows what each input suggests on its own', async () => {
     renderReport();
     await screen.findByText('Analysis result');
-    expect(screen.getByText('31.7%')).toBeInTheDocument(); // EHR on its own, not the 100% vote
+    // EHR on its own, not the 100% vote: on screen and on the printed sheet.
+    expect(screen.getAllByText('31.7%').length).toBeGreaterThan(0);
     expect(screen.getByText('What the result relied on')).toBeInTheDocument();
   });
 
@@ -175,7 +176,7 @@ describe('PredictionReportPage, as a doctor reads it', () => {
     renderReport({ ...prediction, requestedByName: 'Dr Synthetic', comment: 'Recheck in 6 h.' });
     await screen.findByText('Analysis result');
     const article = await screen.findByRole('article', { name: 'Printable analysis report' });
-    expect(article).toHaveTextContent('Risk Assessment Report');
+    expect(article).toHaveTextContent('Risk assessment report');
     expect(article).toHaveTextContent(/Report no\. PV-R-[0-9A-F]{8}/);
     expect(article).toHaveTextContent('Synthetic Patient');
     expect(article).toHaveTextContent('PV-123456');
@@ -183,10 +184,10 @@ describe('PredictionReportPage, as a doctor reads it', () => {
     expect(article).toHaveTextContent('ICU, bed 7');
     expect(article).toHaveTextContent('Dr Synthetic');
     expect(article).toHaveTextContent('41.2%');
-    expect(article).toHaveTextContent('MODERATE');
-    expect(article).toHaveTextContent('Moderate: 25% to 49.9%');
+    expect(article).toHaveTextContent('Moderate risk');
+    expect(article).toHaveTextContent(/Moderate\s*25% to 49\.9%/);
     // Each served input has a row: the two given are analysed, the X-ray is not.
-    expect(article).toHaveTextContent(/Vital signs\s*Analysed\s*48 of 48 hours charted/);
+    expect(article).toHaveTextContent(/Vital signs\s*48 of 48 hours charted/);
     expect(article).toHaveTextContent(/Chest X-ray\s*Not provided/);
     expect(article).toHaveTextContent(/based on vital signs, radiology report and discharge notes/);
     expect(article).toHaveTextContent('Chest X-ray was not provided');
