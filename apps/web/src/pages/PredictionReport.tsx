@@ -9,8 +9,8 @@ import { percent, shortDateTime } from '../lib/format.js';
 import { riskBand } from '../lib/risk.js';
 import { ReceivedInputs } from '../features/analyze/ReceivedInputs.jsx';
 import { PrintReport, type ReportSource } from '../features/report/PrintReport.jsx';
-import { RiskGauge } from '../components/risk.jsx';
-import { Button, Card, Chip, ErrorState, Skeleton } from '../components/ui.jsx';
+import { RiskBadge, RiskScale } from '../components/risk.jsx';
+import { Button, Card, ErrorState, Skeleton } from '../components/ui.jsx';
 
 /** Input names as a clinician writes them, for the printed report. */
 const REPORT_LABELS: Record<Modality, string> = {
@@ -127,7 +127,7 @@ export function PredictionReportPage() {
               {stay && (
                 <Link
                   to={stay.status === 'adhoc' ? '/analyze' : `/stays/${data.stayId}`}
-                  className="hover:underline"
+                  className="tap hover:underline"
                 >
                   {stay.status === 'adhoc' ? 'Analyses' : stay.patient.pseudoId}
                 </Link>
@@ -135,9 +135,7 @@ export function PredictionReportPage() {
               <span>/</span>
               <span>{taskLabel(data.task, data.modelVersion)}</span>
             </div>
-            <h1 className="mt-1 text-[28px] font-bold tracking-[-0.02em] text-ink">
-              Analysis result
-            </h1>
+            <h1 className="mt-1 page-title text-ink">Analysis result</h1>
           </div>
           <Button size="sm" onClick={() => window.print()} className="print:hidden">
             Print / save as PDF
@@ -146,36 +144,33 @@ export function PredictionReportPage() {
 
         {/* The result, up front. */}
         <Card
-          className="border-2"
           title="Result"
           actions={fusionKind === 'mock' ? <SimulatedChip /> : undefined}
-          bodyClassName="flex flex-wrap items-center gap-8 p-6"
+          bodyClassName="p-6"
         >
-          <RiskGauge
-            probability={result.probability}
-            label={taskLabel(data.task, data.modelVersion)}
-          />
-          <div className="min-w-[240px] flex-1">
-            <div className="eyebrow">{taskLabel(data.task, data.modelVersion)}</div>
-            <div className="mt-1 flex flex-wrap items-center gap-3">
-              <p className="text-[26px] font-bold tracking-[-0.02em] text-ink">{band.label} risk</p>
-              <Chip className={cn(band.chipClass, 'h-7 px-3 text-[13px] font-semibold')}>
-                <span aria-hidden="true">{band.icon}</span>
-                {band.label}
-              </Chip>
+          <div className="result">
+            <div>
+              <div className="eyebrow">{taskLabel(data.task, data.modelVersion)}</div>
+              <p className="big-number mt-2 text-[clamp(84px,11vw,148px)]">
+                {percent(result.probability)}
+              </p>
+              <p className="mt-2 text-[28px] font-bold text-ink">{band.label} risk</p>
+            </div>
+
+            <dl className="grid shrink-0 grid-cols-[auto_auto] gap-x-5 gap-y-2 text-[13px]">
+              {stay && (
+                <>
+                  <dt className="text-ink-secondary">Patient</dt>
+                  <dd className="font-medium text-ink">{stay.patient.pseudoId}</dd>
+                </>
+              )}
+              <dt className="text-ink-secondary">Analysed on</dt>
+              <dd className="tnum text-ink">{shortDateTime(data.createdAt)}</dd>
+            </dl>
+            <div className="col-span-full">
+              <RiskScale probability={result.probability} />
             </div>
           </div>
-
-          <dl className="grid shrink-0 grid-cols-[auto_auto] gap-x-5 gap-y-2 text-[13px]">
-            {stay && (
-              <>
-                <dt className="text-ink-secondary">Patient</dt>
-                <dd className="font-medium text-ink">{stay.patient.pseudoId}</dd>
-              </>
-            )}
-            <dt className="text-ink-secondary">Analysed on</dt>
-            <dd className="tnum text-ink">{shortDateTime(data.createdAt)}</dd>
-          </dl>
         </Card>
 
         {missing.length > 0 && (
@@ -195,32 +190,18 @@ export function PredictionReportPage() {
 
         <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
           <Card title="By source" subtitle="What each input suggests on its own.">
-            <ul className="space-y-2">
+            <ul>
               {taskModalities.map((key) => {
                 const value = result.unimodal[key];
                 const present = result.missingness.vector[key];
-                const itemBand = riskBand(value ?? null);
                 return (
-                  <li
-                    key={key}
-                    className={cn(
-                      'flex items-center gap-3 rounded-lg border border-hairline px-3 py-2.5',
-                      !present && 'opacity-60',
-                    )}
-                  >
+                  <li key={key} className={cn('source-row', !present && 'opacity-60')}>
                     <div className="min-w-0 flex-1 text-sm font-medium text-ink">
                       {MODALITY_LABELS[key]}
                     </div>
                     {present && typeof value === 'number' && !legacyFusion ? (
                       <div className="text-right">
-                        <div className="tnum text-sm font-semibold text-ink">{percent(value)}</div>
-                        <div
-                          className="flex items-center justify-end gap-1 text-xs"
-                          style={{ color: itemBand.inkVar }}
-                        >
-                          <span aria-hidden="true">{itemBand.icon}</span>
-                          {itemBand.label}
-                        </div>
+                        <RiskBadge probability={value} />
                       </div>
                     ) : present ? (
                       <span className="text-xs text-ink-muted">Used in the result</span>
@@ -249,9 +230,9 @@ export function PredictionReportPage() {
                         <span className="truncate text-sm text-ink-secondary">
                           {MODALITY_LABELS[w.key]}
                         </span>
-                        <span className="h-2 overflow-hidden rounded-full bg-surface-3">
+                        <span className="h-2 overflow-hidden bg-surface-3">
                           <span
-                            className="block h-full rounded-full bg-accent"
+                            className="grow-bar block h-full bg-accent"
                             style={{ width: `${Math.max(2, share * 100)}%` }}
                           />
                         </span>

@@ -6,6 +6,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api, apiErrorCode, apiErrorMessage, getData } from '../lib/api.js';
 import { cn } from '../lib/cn.js';
 import { getSocket } from '../lib/socket.js';
+import { Icon } from '../components/icons.jsx';
 import { Button, Card, SkeletonRows } from '../components/ui.jsx';
 import { CxrDrop, cxrProblem } from '../features/analyze/CxrDrop.jsx';
 import { EhrPanel, csvHasErrors, type CsvState } from '../features/analyze/EhrPanel.jsx';
@@ -139,9 +140,9 @@ export function AnalyzePage() {
     <div className="mx-auto flex w-full max-w-[1100px] flex-col gap-[22px]">
       <div>
         <Link to="/analyze" className="text-xs text-ink-secondary hover:text-ink hover:underline">
-          ← Back to analyses
+          Back to analyses
         </Link>
-        <h1 className="mt-2 text-[28px] font-bold tracking-[-0.02em] text-ink">New analysis</h1>
+        <h1 className="mt-2 page-title text-ink">New analysis</h1>
       </div>
 
       {stayId ? (
@@ -180,7 +181,7 @@ export function AnalyzePage() {
                   <label
                     key={t.key}
                     className={cn(
-                      'flex cursor-pointer items-center gap-3 rounded-[14px] p-5 transition',
+                      'flex cursor-pointer items-center gap-3 rounded-control p-5 transition',
                       'has-[:focus-visible]:outline has-[:focus-visible]:outline-2',
                       'has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent',
                       task === t.key
@@ -237,7 +238,7 @@ export function AnalyzePage() {
               {sourceRows.map(([label, present]) => (
                 <li
                   key={label}
-                  className="flex items-center justify-between gap-3 rounded-xl bg-surface-3 px-3.5 py-2.5"
+                  className="flex items-center justify-between gap-3 border-b border-hairline py-2.5"
                 >
                   <span className="text-ink-secondary">{label}</span>
                   <SourceBadge present={present} />
@@ -292,13 +293,12 @@ export function AnalyzePage() {
 /** Added / Missing pill for one input source. */
 function SourceBadge({ present }: { present: boolean }) {
   return present ? (
-    <span className="badge-on rounded-full px-2.5">
-      <span aria-hidden="true">✓</span>Added
+    <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink">
+      <Icon name="check" size={16} />
+      Added
     </span>
   ) : (
-    <span className="badge-off rounded-full px-2.5">
-      <span aria-hidden="true">✕</span>Missing · optional
-    </span>
+    <span className="text-sm text-ink-muted">Optional</span>
   );
 }
 
@@ -345,7 +345,10 @@ function PatientPicker({ onPick }: { onPick: (stayId: string) => void }) {
             ))}
           </select>
           <span className="text-sm text-ink-muted">or</span>
-          <Link to="/patients?add=1" className="text-sm font-semibold text-accent-ink underline">
+          <Link
+            to="/patients?add=1"
+            className="tap text-sm font-semibold text-accent-ink underline"
+          >
             Add a new patient
           </Link>
         </div>

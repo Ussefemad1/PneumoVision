@@ -56,7 +56,7 @@ function EhrCsv({ csv, onCsv }: { csv: CsvState | null; onCsv: (csv: CsvState | 
           aria-label="EHR CSV file"
           type="file"
           accept=".csv,text/csv"
-          className="block w-full text-xs"
+          className="block w-full text-xs file:mr-3 file:h-9 file:cursor-pointer file:rounded-control file:border file:border-solid file:border-hairline file:bg-surface-1 file:px-3.5 file:text-xs file:font-semibold file:text-ink"
           onChange={(e) => {
             const file = e.target.files?.[0];
             e.target.value = '';

@@ -87,7 +87,13 @@ export default {
       // list Tailwind builds would invalidate the declaration and any ring.
       boxShadow: { card: 'var(--shadow-card)' },
       fontFamily: {
-        sans: ['Inter Variable', 'Inter', 'system-ui', '-apple-system', 'Segoe UI', 'sans-serif'],
+        sans: ['Sofia Sans Semi Condensed Variable', 'Arial Narrow', 'system-ui', 'sans-serif'],
+        display: ['Sofia Sans Condensed Variable', 'Arial Narrow', 'system-ui', 'sans-serif'],
+      },
+      // Sofia Sans runs small and narrow: one step up keeps it as readable.
+      fontSize: {
+        xs: ['13.5px', '18px'],
+        sm: ['16px', '22px'],
       },
     },
   },

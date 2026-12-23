@@ -50,7 +50,7 @@ export function HelpPage() {
   return (
     <div className="mx-auto flex w-full max-w-[960px] flex-col gap-[22px]">
       <header>
-        <h1 className="text-[28px] font-bold tracking-[-0.02em] text-ink">Help</h1>
+        <h1 className="page-title text-ink">Help</h1>
         <p className="mt-1.5 text-ink-secondary">
           How PneumoVision works, what its scores mean and what it needs from you.
         </p>
@@ -82,7 +82,7 @@ export function HelpPage() {
             <li key={step.title} className="flex gap-3">
               <span
                 aria-hidden="true"
-                className="grid h-7 w-7 flex-none place-items-center rounded-full bg-accent text-[13px] font-bold text-accent-on"
+                className="w-7 flex-none font-display text-[26px] font-extrabold leading-6 text-accent-ink"
               >
                 {i + 1}
               </span>
@@ -105,7 +105,7 @@ export function HelpPage() {
           {BANDS.map((band) => (
             <li
               key={band.range}
-              className="flex items-center gap-3 rounded-xl bg-surface-2 px-3.5 py-3 text-sm"
+              className="flex items-center gap-3 border-t border-hairline py-3 text-sm"
             >
               <RiskBadge probability={band.probability} />
               <div>
@@ -155,6 +155,12 @@ export function HelpPage() {
           </section>
         </div>
       </Card>
+
+      <p className="px-4 text-xs text-ink-muted">
+        Background radiograph: Institute for Diagnostic and Interventional Radiology, Hannover
+        Medical School, COVID-19 image repository, CC BY 3.0, recoloured. It is not one of your
+        patients.
+      </p>
     </div>
   );
 }

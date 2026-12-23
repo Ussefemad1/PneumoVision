@@ -45,16 +45,14 @@ export function ReceivedInputs({ prediction }: { prediction: Prediction }) {
       ) : (
         <div className="grid gap-4 md:grid-cols-3">
           <section aria-label="Chest X-ray received">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
-              Chest X-ray
-            </h3>
+            <h3 className="eyebrow">Chest X-ray</h3>
             {received.cxr ? (
               <div className="mt-2 flex items-start gap-3">
                 {image && (
                   <img
                     src={image.url}
                     alt="Chest X-ray the model received"
-                    className="h-28 w-28 rounded border border-hairline bg-black object-contain"
+                    className="film-image h-72 w-72 bg-black object-contain"
                   />
                 )}
               </div>
@@ -64,7 +62,7 @@ export function ReceivedInputs({ prediction }: { prediction: Prediction }) {
           </section>
 
           <section aria-label="EHR received">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Vitals</h3>
+            <h3 className="eyebrow">Vitals</h3>
             {received.ehr ? (
               <p className="mt-2 text-xs text-ink">
                 {received.ehr.hours} of {EHR_WINDOW_HOURS} hours charted
@@ -78,7 +76,7 @@ export function ReceivedInputs({ prediction }: { prediction: Prediction }) {
           </section>
 
           <section aria-label="Notes received">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Notes</h3>
+            <h3 className="eyebrow">Notes</h3>
             {received.notes.length > 0 ? (
               <ul className="mt-2 space-y-1 text-xs">
                 {received.notes.map((note, i) => (

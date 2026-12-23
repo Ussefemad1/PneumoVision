@@ -53,7 +53,7 @@ export function ActivityPage() {
   return (
     <div className="flex flex-col gap-[22px]">
       <header>
-        <h1 className="text-[28px] font-bold tracking-[-0.02em] text-ink">Activity log</h1>
+        <h1 className="page-title text-ink">Activity log</h1>
         <p className="mt-1.5 text-ink-secondary">
           Sign-ins, account changes and analyses run, newest first.
         </p>
@@ -101,8 +101,9 @@ export function ActivityPage() {
                       <td className="px-3.5 py-3">
                         <span
                           className={cn(
-                            'inline-flex h-6 items-center whitespace-nowrap rounded-full px-2.5 text-xs font-semibold',
-                            action.chip,
+                            'whitespace-nowrap font-semibold text-ink',
+                            action.chip === 'chip-critical' && 'text-status-ink-critical',
+                            action.chip === 'chip-moderate' && 'text-status-ink-warning',
                           )}
                         >
                           {action.label}
@@ -128,7 +129,7 @@ export function ActivityPage() {
           </span>
           <div className="flex gap-2">
             <Button size="sm" variant="ghost" disabled={page <= 1} onClick={() => goTo(page - 1)}>
-              ← Newer
+              Newer
             </Button>
             <Button
               size="sm"
@@ -136,7 +137,7 @@ export function ActivityPage() {
               disabled={page >= meta.totalPages}
               onClick={() => goTo(page + 1)}
             >
-              Older →
+              Older
             </Button>
           </div>
         </nav>

@@ -1,4 +1,5 @@
 import { useEffect, useRef, type RefObject } from 'react';
+import { flushSync } from 'react-dom';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 
 import { cn } from '../lib/cn.js';
@@ -72,6 +73,16 @@ function useRouteAnnouncement(mainRef: RefObject<HTMLElement | null>) {
     if (!main) return;
     const heading = main.querySelector<HTMLElement>('h1');
     const target = heading ?? main;
+    // The new page fades in and settles upward, so the change is easy to follow.
+    if (!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      main.animate?.(
+        [
+          { opacity: 0, transform: 'translateY(12px)' },
+          { opacity: 1, transform: 'none' },
+        ],
+        { duration: 300, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' },
+      );
+    }
     if (heading && !heading.hasAttribute('tabindex')) heading.setAttribute('tabindex', '-1');
     target.focus({ preventScroll: false });
   }, [pathname, mainRef]);
@@ -94,12 +105,17 @@ export function Layout() {
   const nav = isDoctor ? DOCTOR_NAV : ADMIN_NAV;
   const mainRef = useRef<HTMLElement>(null);
   useRouteAnnouncement(mainRef);
+  const { pathname } = useLocation();
+  // Which main entry is open: the blue block slides to it (rows are 42px + 2px).
+  const current = nav.findIndex((item) =>
+    item.end ? pathname === item.to : pathname === item.to || pathname.startsWith(`${item.to}/`),
+  );
 
   const navClass = ({ isActive }: { isActive: boolean }) =>
     cn(
-      'flex h-[42px] items-center gap-3 rounded-control px-3 text-sm transition',
+      'flex h-[42px] items-center gap-3 rounded-control px-3 text-[17px] transition',
       isActive
-        ? 'bg-sidebar-active font-semibold text-sidebar-ink shadow-[inset_3px_0_0_var(--soft)]'
+        ? 'nav-active font-bold text-white'
         : 'font-medium text-sidebar-muted hover:bg-sidebar-active hover:text-sidebar-ink',
     );
 
@@ -114,7 +130,7 @@ export function Layout() {
       <nav
         aria-label="Main"
         className={cn(
-          'flex flex-wrap items-center gap-2 border-b border-white/[0.08] bg-sidebar p-3 print:hidden',
+          'film-rail flex flex-wrap items-center gap-2 border-b border-white/[0.08] bg-sidebar p-3 print:hidden',
           'min-[900px]:sticky min-[900px]:top-0 min-[900px]:h-screen min-[900px]:w-[248px]',
           'min-[900px]:border-b-0 min-[900px]:border-r min-[900px]:border-r-white/[0.08]',
           'min-[900px]:flex-none min-[900px]:flex-col min-[900px]:flex-nowrap',
@@ -132,7 +148,7 @@ export function Layout() {
             <LogoMark size={30} onDark />
           </span>
           <span className="min-w-0">
-            <span className="block text-[17px] font-extrabold tracking-[-0.02em] text-sidebar-ink">
+            <span className="block font-display text-[24px] font-extrabold leading-6 text-sidebar-ink">
               <Wordmark tone="muted" />
             </span>
             <span className="block text-xs text-sidebar-muted">Clinical decision support</span>
@@ -142,18 +158,21 @@ export function Layout() {
         {isDoctor && (
           <NavLink
             to="/analyze/new"
-            className="flex h-11 items-center justify-center gap-2 rounded-control bg-cta px-4 text-sm font-semibold text-cta-ink transition hover:brightness-105 min-[900px]:mb-5 min-[900px]:w-full"
+            className="flex h-11 items-center press justify-center gap-2 rounded-control bg-cta px-4 text-[17px] font-bold text-cta-ink transition hover:brightness-105 min-[900px]:mb-5 min-[900px]:w-full"
           >
             <Icon name="plus" size={18} strokeWidth={2} />
             New analysis
           </NavLink>
         )}
 
-        <div className="eyebrow hidden px-3 pb-2 text-sidebar-muted min-[900px]:block">
-          {isDoctor ? 'Workspace' : 'Administration'}
-        </div>
-
-        <div className="flex flex-wrap gap-0.5 min-[900px]:flex-col">
+        <div className="relative flex flex-wrap gap-0.5 min-[900px]:flex-col">
+          {current >= 0 && (
+            <span
+              aria-hidden="true"
+              className="nav-slide"
+              style={{ transform: `translateY(${current * 44}px)` }}
+            />
+          )}
           {nav.map((item) => (
             <NavLink key={item.to} to={item.to} end={item.end ?? false} className={navClass}>
               <Icon name={item.icon} />
@@ -224,7 +243,7 @@ function UserCard({
   return (
     <div
       className={cn(
-        'flex items-center gap-1.5 rounded-xl border border-white/[0.14] p-1.5',
+        'flex items-center gap-1.5 rounded-control border border-white/[0.2] p-1.5',
         className,
       )}
     >
@@ -236,7 +255,7 @@ function UserCard({
           {initials(name)}
         </span>
         <span className="hidden min-w-0 min-[900px]:block">
-          <span className="block truncate text-[13px] font-semibold text-sidebar-ink">{name}</span>
+          <span className="block truncate text-[15px] font-semibold text-sidebar-ink">{name}</span>
           <span className="block truncate text-xs capitalize text-sidebar-muted">{role}</span>
         </span>
         {name && (
@@ -261,6 +280,15 @@ function UserCard({
 }
 
 /** One switch between light and dark, starting from whatever is showing now. */
+/** Fades the whole page from one theme to the other where the browser can. */
+function crossFade(change: () => void) {
+  if (typeof document.startViewTransition === 'function') {
+    document.startViewTransition(() => flushSync(change));
+  } else {
+    change();
+  }
+}
+
 function ThemeToggle({ className }: { className?: string }) {
   const { choice, setChoice } = useTheme();
   const dark = resolvedTheme(choice) === 'dark';
@@ -270,7 +298,7 @@ function ThemeToggle({ className }: { className?: string }) {
       role="switch"
       aria-checked={dark}
       aria-label="Dark theme"
-      onClick={() => setChoice(dark ? 'light' : 'dark')}
+      onClick={() => crossFade(() => setChoice(dark ? 'light' : 'dark'))}
       className={cn(
         'flex h-[42px] items-center gap-3 rounded-control px-3 text-sm font-medium text-sidebar-muted transition hover:bg-sidebar-active hover:text-sidebar-ink',
         className,
@@ -284,7 +312,7 @@ function ThemeToggle({ className }: { className?: string }) {
         aria-hidden="true"
         className={cn(
           'relative h-5 w-9 flex-none rounded-full transition',
-          dark ? 'bg-cta' : 'bg-white/[0.18]',
+          dark ? 'bg-accent' : 'bg-white/[0.18]',
         )}
       >
         <span

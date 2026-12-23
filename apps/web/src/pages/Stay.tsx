@@ -9,7 +9,7 @@ import type {
 } from '@pneumovision/shared';
 import { ANALYSIS_COMMENT_MAX, EHR_CONTINUOUS_VARIABLES } from '@pneumovision/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { type FormEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
 import { apiErrorMessage, deleteData, getData, patchData } from '../lib/api.js';
@@ -91,31 +91,65 @@ export function StayPage() {
     <div className="flex flex-col gap-[22px]">
       <StayHeader stay={stay} />
 
-      <nav className="flex flex-wrap gap-1 border-b border-hairline" role="tablist">
-        {TABS.map((item) => (
-          <button
-            key={item}
-            role="tab"
-            aria-selected={tab === item}
-            onClick={() => setParams(item === 'overview' ? {} : { tab: item })}
-            className={cn(
-              '-mb-px h-[46px] border-b-2 px-3.5 text-sm capitalize transition',
-              tab === item
-                ? 'border-accent font-semibold text-ink'
-                : 'border-transparent text-ink-secondary hover:text-ink',
-            )}
-          >
-            {item === 'predictions' ? 'Analyses' : item}
-          </button>
-        ))}
-      </nav>
+      <StayTabs tab={tab} onTab={(item) => setParams(item === 'overview' ? {} : { tab: item })} />
 
-      {tab === 'overview' && <OverviewTab stay={stay} />}
-      {tab === 'vitals' && <VitalsTab stayId={stayId} />}
-      {tab === 'imaging' && <ImagingTab stayId={stayId} />}
-      {tab === 'notes' && <NotesTab stayId={stayId} />}
-      {tab === 'predictions' && <PredictionsTab stayId={stayId} />}
+      <div key={tab} className="tab-panel">
+        {tab === 'overview' && <OverviewTab stay={stay} />}
+        {tab === 'vitals' && <VitalsTab stayId={stayId} />}
+        {tab === 'imaging' && <ImagingTab stayId={stayId} />}
+        {tab === 'notes' && <NotesTab stayId={stayId} />}
+        {tab === 'predictions' && <PredictionsTab stayId={stayId} />}
+      </div>
     </div>
+  );
+}
+
+/** The tab row. One underline slides to the open tab instead of jumping. */
+function StayTabs({ tab, onTab }: { tab: Tab; onTab: (tab: Tab) => void }) {
+  const row = useRef<HTMLElement>(null);
+  const [line, setLine] = useState({ left: 0, top: 0, width: 0 });
+  useLayoutEffect(() => {
+    const place = () => {
+      const el = row.current?.querySelector<HTMLElement>('[aria-selected="true"]');
+      if (el)
+        setLine({
+          left: el.offsetLeft,
+          top: el.offsetTop + el.offsetHeight,
+          width: el.offsetWidth,
+        });
+    };
+    place();
+    void document.fonts?.ready.then(place);
+    window.addEventListener('resize', place);
+    return () => window.removeEventListener('resize', place);
+  }, [tab]);
+
+  return (
+    <nav
+      ref={row}
+      className="relative flex flex-wrap gap-1 border-b border-hairline"
+      role="tablist"
+    >
+      {TABS.map((item) => (
+        <button
+          key={item}
+          role="tab"
+          aria-selected={tab === item}
+          onClick={() => onTab(item)}
+          className={cn(
+            'h-[46px] px-3.5 capitalize transition',
+            tab === item ? 'font-bold text-ink' : 'text-ink-secondary hover:text-ink',
+          )}
+        >
+          {item === 'predictions' ? 'Analyses' : item}
+        </button>
+      ))}
+      <span
+        aria-hidden="true"
+        className="tab-line"
+        style={{ top: line.top, transform: `translateX(${line.left}px) scaleX(${line.width})` }}
+      />
+    </nav>
   );
 }
 
@@ -144,10 +178,8 @@ function StayHeader({ stay }: { stay: StayDetail }) {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-[26px] font-bold tracking-[-0.02em] text-ink">
-              {stay.patient.pseudoId}
-            </h1>
-            <span className="rounded-full bg-surface-3 px-2 py-0.5 text-xs capitalize text-ink-secondary">
+            <h1 className="page-title text-ink">{stay.patient.pseudoId}</h1>
+            <span className="text-sm capitalize text-ink-secondary">
               {adhoc ? 'Analysis' : stay.status}
             </span>
           </div>
@@ -170,7 +202,7 @@ function StayHeader({ stay }: { stay: StayDetail }) {
           )}
           <Link
             to={`/analyze/new?stayId=${stay.id}`}
-            className="inline-flex h-11 items-center gap-2 rounded-control bg-accent px-4 text-sm font-semibold text-accent-on transition hover:brightness-110"
+            className="press inline-flex h-11 items-center gap-2 rounded-control bg-accent px-4 text-sm font-semibold text-accent-on transition hover:brightness-110"
           >
             New analysis for this patient
           </Link>
@@ -199,7 +231,7 @@ function StayHeader({ stay }: { stay: StayDetail }) {
             <Field label="Discharged">{shortDateTime(stay.dischargedAt)}</Field>
           )}
           <div>
-            <dt className="eyebrow">{adhoc ? 'Inputs' : 'Modalities'}</dt>
+            <dt className="eyebrow">Inputs</dt>
             <dd className="mt-1">
               <ModalityBadges availability={stay.availability} />
             </dd>
@@ -387,15 +419,15 @@ function OverviewTab({ stay }: { stay: StayDetail }) {
   return (
     <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
       <div className="flex flex-col gap-4">
-        <div className="grid grid-cols-2 gap-4">
-          <Card bodyClassName="grid place-items-center p-4">
+        <div className="flex flex-col gap-6">
+          <Card bodyClassName="p-4">
             <RiskGauge
               probability={stay.latestPredictions.mortality ?? null}
               label="Mortality"
               sublabel="48-hour"
             />
           </Card>
-          <Card bodyClassName="grid place-items-center p-4">
+          <Card bodyClassName="p-4">
             <RiskGauge
               probability={stay.latestPredictions.pneumonia ?? null}
               label="Pneumonia"
@@ -879,7 +911,7 @@ function PredictionsTab({ stayId }: { stayId: string }) {
                       to={`/predictions/${prediction.id}`}
                       className="text-xs font-semibold text-accent-ink hover:underline"
                     >
-                      Result →
+                      View result
                     </Link>
                   )}
                 </div>
@@ -942,11 +974,9 @@ function PredictionsTab({ stayId }: { stayId: string }) {
                     <td className="px-4 py-2">
                       <span
                         className={cn(
-                          'rounded-full px-2 py-0.5 text-xs font-medium',
-                          prediction.status === 'done' && 'chip-low',
-                          prediction.status === 'failed' && 'chip-critical',
-                          (prediction.status === 'queued' || prediction.status === 'running') &&
-                            'bg-surface-3 text-ink-secondary',
+                          'capitalize text-ink-secondary',
+                          prediction.status === 'failed' &&
+                            'font-semibold text-status-ink-critical',
                         )}
                       >
                         {prediction.status}
@@ -958,7 +988,7 @@ function PredictionsTab({ stayId }: { stayId: string }) {
                           to={`/predictions/${prediction.id}`}
                           className="text-xs font-medium text-accent-ink hover:underline"
                         >
-                          Result →
+                          View result
                         </Link>
                       )}
                     </td>

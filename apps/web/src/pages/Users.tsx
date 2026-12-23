@@ -55,7 +55,7 @@ export function UsersPage() {
   return (
     <div className="flex flex-col gap-[22px]">
       <header>
-        <h1 className="text-[28px] font-bold tracking-[-0.02em] text-ink">Users</h1>
+        <h1 className="page-title text-ink">Users</h1>
         <p className="mt-1.5 text-ink-secondary">
           Who can sign in. Doctors do the clinical work; the admin manages the site.
         </p>
@@ -118,13 +118,7 @@ export function UsersPage() {
                         <span className="text-ink-secondary">{ROLE_LABEL[u.role]}</span>
                       </td>
                       <td className="px-3.5 py-3">
-                        <span
-                          className={cn(
-                            'inline-flex h-6 items-center gap-1 rounded-full px-2.5 text-xs font-semibold',
-                            u.isActive ? 'chip-low' : 'chip-neutral',
-                          )}
-                        >
-                          <span aria-hidden="true">{u.isActive ? '●' : '○'}</span>
+                        <span className={cn(u.isActive ? 'text-ink' : 'text-ink-muted')}>
                           {u.isActive ? 'Active' : 'Deactivated'}
                         </span>
                       </td>
