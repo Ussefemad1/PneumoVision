@@ -209,7 +209,7 @@ export function Segmented<T extends string>({
     <div
       role="radiogroup"
       aria-label={ariaLabel}
-      className={cn('inline-flex flex-wrap gap-1 rounded-control bg-surface-3 p-1', className)}
+      className={cn('seg inline-flex flex-wrap gap-1 rounded-control bg-surface-3 p-1', className)}
     >
       {options.map((option) => (
         <button

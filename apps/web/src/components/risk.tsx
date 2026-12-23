@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { percent } from '../lib/format.js';
 import { riskBand } from '../lib/risk.js';
 import { cn } from '../lib/cn.js';
@@ -41,7 +42,13 @@ export function RiskSteps({ probability }: { probability: number }) {
   const band = riskBand(probability);
   const level = LEVEL[band.band];
   return (
-    <svg width="18" height="14" viewBox="0 0 18 14" aria-hidden="true" className="flex-none">
+    <svg
+      width="18"
+      height="14"
+      viewBox="0 0 18 14"
+      aria-hidden="true"
+      className="risk-steps flex-none"
+    >
       {[1, 2, 3, 4].map((n) => (
         <rect
           key={n}
@@ -79,7 +86,12 @@ export function RiskScale({ probability }: { probability: number }) {
           {label}
         </small>
       ))}
-      <span className="risk-scale-pin" style={{ left: `${probability * 100}%` }} />
+      <span
+        className="risk-scale-pin"
+        style={
+          { left: `${probability * 100}%`, '--from': `${probability * -100}cqw` } as CSSProperties
+        }
+      />
     </div>
   );
 }

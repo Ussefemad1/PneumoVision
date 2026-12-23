@@ -1,4 +1,5 @@
 import { useEffect, useRef, type RefObject } from 'react';
+import { flushSync } from 'react-dom';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 
 import { cn } from '../lib/cn.js';
@@ -72,9 +73,15 @@ function useRouteAnnouncement(mainRef: RefObject<HTMLElement | null>) {
     if (!main) return;
     const heading = main.querySelector<HTMLElement>('h1');
     const target = heading ?? main;
-    // A short cross-fade marks the change of page; nothing slides or bounces.
+    // The new page fades in and settles upward, so the change is easy to follow.
     if (!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
-      main.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' });
+      main.animate?.(
+        [
+          { opacity: 0, transform: 'translateY(12px)' },
+          { opacity: 1, transform: 'none' },
+        ],
+        { duration: 300, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' },
+      );
     }
     if (heading && !heading.hasAttribute('tabindex')) heading.setAttribute('tabindex', '-1');
     target.focus({ preventScroll: false });
@@ -123,9 +130,9 @@ export function Layout() {
       <nav
         aria-label="Main"
         className={cn(
-          'film-rail flex flex-wrap items-center gap-2 rounded-b-[24px] bg-sidebar p-3 print:hidden',
-          'min-[900px]:sticky min-[900px]:top-3 min-[900px]:my-3 min-[900px]:ml-3 min-[900px]:h-[calc(100vh-24px)] min-[900px]:w-[248px]',
-          'min-[900px]:rounded-[24px]',
+          'film-rail flex flex-wrap items-center gap-2 border-b border-white/[0.08] bg-sidebar p-3 print:hidden',
+          'min-[900px]:sticky min-[900px]:top-0 min-[900px]:h-screen min-[900px]:w-[248px]',
+          'min-[900px]:border-b-0 min-[900px]:border-r min-[900px]:border-r-white/[0.08]',
           'min-[900px]:flex-none min-[900px]:flex-col min-[900px]:flex-nowrap',
           'min-[900px]:items-stretch min-[900px]:gap-0 min-[900px]:overflow-y-auto min-[900px]:px-4 min-[900px]:py-5',
         )}
@@ -206,7 +213,7 @@ export function Layout() {
         id="main"
         ref={mainRef}
         tabIndex={-1}
-        className="flex w-full min-w-0 max-w-[1440px] flex-1 flex-col gap-[22px] px-4 py-6 min-[900px]:px-6 min-[900px]:py-7 focus:outline-none print:p-0"
+        className="flex w-full min-w-0 max-w-[1440px] flex-1 flex-col gap-[22px] px-4 py-6 min-[900px]:px-10 min-[900px]:py-7 focus:outline-none print:p-0"
       >
         <div className="min-w-0 flex-1">
           <Outlet />
@@ -273,6 +280,15 @@ function UserCard({
 }
 
 /** One switch between light and dark, starting from whatever is showing now. */
+/** Fades the whole page from one theme to the other where the browser can. */
+function crossFade(change: () => void) {
+  if (typeof document.startViewTransition === 'function') {
+    document.startViewTransition(() => flushSync(change));
+  } else {
+    change();
+  }
+}
+
 function ThemeToggle({ className }: { className?: string }) {
   const { choice, setChoice } = useTheme();
   const dark = resolvedTheme(choice) === 'dark';
@@ -282,7 +298,7 @@ function ThemeToggle({ className }: { className?: string }) {
       role="switch"
       aria-checked={dark}
       aria-label="Dark theme"
-      onClick={() => setChoice(dark ? 'light' : 'dark')}
+      onClick={() => crossFade(() => setChoice(dark ? 'light' : 'dark'))}
       className={cn(
         'flex h-[42px] items-center gap-3 rounded-control px-3 text-sm font-medium text-sidebar-muted transition hover:bg-sidebar-active hover:text-sidebar-ink',
         className,

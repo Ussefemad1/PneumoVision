@@ -6,7 +6,7 @@
  * Design tokens.
  *
  * The look is a radiology reading room: a black film plane beside a white
- * page, one cobalt accent, and soft curves on every panel and control.
+ * page, one cobalt accent, square edges and rules instead of cards.
  *
  * The data-visualisation colours are NOT part of that port. The two
  * categorical series (mortality / pneumonia), the sequential ramp and the four
@@ -25,7 +25,7 @@
 
   /* Surfaces */
   --surface-1: #ffffff; /* cards, tables, chart surface */
-  --surface-2: #e9eef3; /* page plane */
+  --surface-2: #ffffff; /* page plane */
   --surface-3: #f0f3f6; /* raised: table headers, wells, inputs */
 
   /* Ink */
@@ -62,8 +62,8 @@
    * which would invalidate the whole declaration and any ring with it.
    */
   --shadow-card: 0 0 0 0 transparent;
-  --radius-card: 20px;
-  --radius-control: 12px;
+  --radius-card: 0px;
+  --radius-control: 4px;
 
   /* Chart chrome */
   --grid: rgba(10, 19, 28, 0.1);
@@ -127,15 +127,15 @@
   @media (prefers-color-scheme: dark) {
     color-scheme: dark;
 
-    --surface-1: #121922;
-    --surface-2: #070b10;
-    --surface-3: #1e2833;
+    --surface-1: #0b1016;
+    --surface-2: #0b1016;
+    --surface-3: #18202a;
 
     --text-primary: #eef3f7;
     --text-secondary: #b3c0cc;
     --text-muted: #8d9ba8; /* 6.1:1 on --surface-1 */
 
-    --accent: #3d6df2;
+    --accent: #3866ec;
     --accent-ink: #8fadff;
     --on-accent: #ffffff;
 
@@ -191,15 +191,15 @@
 :root[data-theme='dark'] {
   color-scheme: dark;
 
-  --surface-1: #121922;
-  --surface-2: #070b10;
-  --surface-3: #1e2833;
+  --surface-1: #0b1016;
+  --surface-2: #0b1016;
+  --surface-3: #18202a;
 
   --text-primary: #eef3f7;
   --text-secondary: #b3c0cc;
   --text-muted: #8d9ba8;
 
-  --accent: #3d6df2;
+  --accent: #3866ec;
   --accent-ink: #8fadff;
   --on-accent: #ffffff;
 
@@ -308,8 +308,7 @@ select {
    */
   .card {
     background-color: var(--surface-1);
-    border-radius: var(--radius-card);
-    overflow: clip;
+    border-top: 2px solid var(--text-primary);
   }
 
   /*
@@ -528,6 +527,7 @@ select {
 
   .risk-scale {
     position: relative;
+    container-type: inline-size;
     display: grid;
     grid-template-columns: 25fr 25fr 20fr 30fr;
     margin-top: 14px;
@@ -535,9 +535,8 @@ select {
 
   .risk-scale-band {
     height: 12px;
-    margin-right: 3px;
-    border-radius: 6px;
     background: var(--steps-off);
+    box-shadow: inset -2px 0 0 var(--surface-1);
   }
 
   .risk-scale small {
@@ -553,7 +552,6 @@ select {
     height: 24px;
     margin-left: -2px;
     background: var(--text-primary);
-    border-radius: 2px;
     outline: 2px solid var(--surface-1);
     animation: pv-travel 700ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
   }
@@ -582,28 +580,120 @@ select {
     animation: pv-grow 700ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
   }
 
+  /* Table rows arrive top to bottom, once; refreshed rows do not replay. */
+  .card tbody tr {
+    transition: background-color 160ms ease-out;
+    animation: pv-row 320ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  }
+
+  .card tbody tr:nth-child(2) {
+    animation-delay: 35ms;
+  }
+
+  .card tbody tr:nth-child(3) {
+    animation-delay: 70ms;
+  }
+
+  .card tbody tr:nth-child(4) {
+    animation-delay: 105ms;
+  }
+
+  .card tbody tr:nth-child(5) {
+    animation-delay: 140ms;
+  }
+
+  .card tbody tr:nth-child(6) {
+    animation-delay: 175ms;
+  }
+
+  .card tbody tr:nth-child(7) {
+    animation-delay: 210ms;
+  }
+
+  .card tbody tr:nth-child(n + 8) {
+    animation-delay: 245ms;
+  }
+
+  /* The level meter fills from the lowest bar up. */
+  .risk-steps rect {
+    transform-box: fill-box;
+    transform-origin: bottom;
+    animation: pv-step 360ms cubic-bezier(0.2, 0.8, 0.2, 1) 120ms backwards;
+  }
+
+  .risk-steps rect:nth-child(2) {
+    animation-delay: 190ms;
+  }
+
+  .risk-steps rect:nth-child(3) {
+    animation-delay: 260ms;
+  }
+
+  .risk-steps rect:nth-child(4) {
+    animation-delay: 330ms;
+  }
+
+  /* Patient tabs: the new panel settles in under the sliding underline. */
+  .tab-panel {
+    animation: pv-row 280ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  }
+
+  /* Trend lines are drawn left to right, in the order they happened. */
+  .recharts-line {
+    animation: pv-draw 900ms ease-out backwards;
+  }
+
+  /* A control that cannot be used does not react to the pointer. */
+  .press:disabled {
+    transform: none;
+    filter: none;
+  }
+
+  /* Phones: every control is at least 44px tall, so it is easy to hit. */
+  @media (max-width: 899px) {
+    .press,
+    .film-rail :is(a, button),
+    .seg > * {
+      min-height: 44px !important;
+    }
+
+    .seg > * {
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .film-rail button {
+      min-width: 44px;
+    }
+
+    .tap {
+      display: inline-block;
+      margin: -13px 0;
+      padding: 13px 0;
+    }
+  }
+
   .press:active {
     transform: translateY(1px);
   }
 
   .tab-line {
     position: absolute;
+    left: 0;
+    width: 1px;
     height: 3px;
     margin-top: -3px;
-    border-radius: 3px 3px 0 0;
     background: var(--accent);
-    transition:
-      left 260ms cubic-bezier(0.2, 0.8, 0.2, 1),
-      width 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    transform-origin: left;
+    transition: transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
 
   /* The film: a radiograph that develops out of black when it first shows. */
   .film-band {
     position: relative;
     isolation: isolate;
-    margin: -12px -4px 0;
-    padding: 32px 20px;
-    border-radius: 24px;
+    margin: -24px -16px 0;
+    padding: 32px 16px;
     overflow: hidden;
     background: #020406;
     color: #ffffff;
@@ -642,7 +732,7 @@ select {
   }
 
   /*
-   * Sign-in: one radiograph on a dark plane, with the form on a rounded sheet
+   * Sign-in: one radiograph on a dark plane, with the form on a sheet
    * in front of it. The film fades to black at its edges so it has no frame.
    */
   .login {
@@ -672,7 +762,6 @@ select {
     flex-direction: column;
     gap: 28px;
     padding: 32px 24px 40px;
-    border-radius: 32px 32px 0 0;
     background: var(--surface-1);
     animation: pv-rise 600ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
   }
@@ -690,8 +779,8 @@ select {
 
   @media (min-width: 900px) {
     .film-band {
-      margin: -16px 0 0;
-      padding: 40px 36px 34px;
+      margin: -28px -40px 0;
+      padding: 44px 40px 36px;
     }
 
     .film-band::before {
@@ -754,7 +843,6 @@ select {
     .login-panel {
       width: 440px;
       padding: 44px 40px;
-      border-radius: 32px;
     }
   }
 }
@@ -763,6 +851,28 @@ select {
   from {
     opacity: 0;
     transform: translateY(20px);
+  }
+}
+
+@keyframes pv-row {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes pv-step {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@keyframes pv-draw {
+  from {
+    clip-path: inset(-10px 100% -10px 0);
+  }
+  to {
+    clip-path: inset(-10px -10px -10px 0);
   }
 }
 
@@ -775,7 +885,7 @@ select {
 
 @keyframes pv-travel {
   from {
-    left: 0;
+    transform: translateX(var(--from, 0));
   }
 }
 
@@ -837,10 +947,14 @@ h1[tabindex='-1']:focus {
 
 /* Honour the OS "reduce motion" setting for every transition and animation. */
 @media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*),
   *,
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;

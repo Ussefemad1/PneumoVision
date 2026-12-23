@@ -156,7 +156,7 @@ export function PatientsPage() {
                     </div>
                     <Link
                       to={`/analyze/new?stayId=${row.stayId}`}
-                      className="whitespace-nowrap text-xs font-semibold text-accent-ink hover:underline"
+                      className="tap whitespace-nowrap text-xs font-semibold text-accent-ink hover:underline"
                     >
                       New analysis
                     </Link>
@@ -203,8 +203,8 @@ export function PatientsPage() {
                       <th
                         key={heading || `spacer-${i}`}
                         className={cn(
-                          heading !== 'Patient' && 'max-[1399px]:!px-2',
-                          heading === 'Last scored' && 'max-[1399px]:hidden',
+                          heading !== 'Patient' && 'max-[1479px]:!px-2',
+                          heading === 'Last scored' && 'max-[1479px]:hidden',
                           heading === 'Patient' && '!pl-5',
                         )}
                       >
@@ -216,7 +216,7 @@ export function PatientsPage() {
                 <tbody>
                   {rows.map((row) => (
                     <tr key={row.stayId} className="border-t border-hairline hover:bg-softer">
-                      <td className="whitespace-nowrap px-2 py-3 pl-5 min-[1400px]:pr-3.5">
+                      <td className="whitespace-nowrap px-2 py-3 pl-5 min-[1480px]:pr-3.5">
                         <Link
                           to={`/stays/${row.stayId}`}
                           className="font-semibold text-ink hover:underline"
@@ -224,31 +224,31 @@ export function PatientsPage() {
                           {row.pseudoId}
                         </Link>
                       </td>
-                      <td className="whitespace-nowrap px-2 py-3 min-[1400px]:px-3.5 text-ink">
+                      <td className="whitespace-nowrap px-2 py-3 min-[1480px]:px-3.5 text-ink">
                         {row.name ?? <span className="text-ink-muted">Not recorded</span>}
                       </td>
-                      <td className="tnum px-2 py-3 min-[1400px]:px-3.5 text-ink-secondary">
+                      <td className="tnum px-2 py-3 min-[1480px]:px-3.5 text-ink-secondary">
                         {row.age}
                       </td>
-                      <td className="px-2 py-3 min-[1400px]:px-3.5 text-ink-secondary">
+                      <td className="px-2 py-3 min-[1480px]:px-3.5 text-ink-secondary">
                         {row.sex}
                       </td>
-                      <td className="whitespace-nowrap px-2 py-3 min-[1400px]:px-3.5 text-ink-secondary">
+                      <td className="whitespace-nowrap px-2 py-3 min-[1480px]:px-3.5 text-ink-secondary">
                         {row.bedLabel}
                       </td>
-                      <td className="px-2 py-3 min-[1400px]:px-3.5">
+                      <td className="px-2 py-3 min-[1480px]:px-3.5">
                         <RiskBadge probability={row.mortality} />
                       </td>
-                      <td className="px-2 py-3 min-[1400px]:px-3.5">
+                      <td className="px-2 py-3 min-[1480px]:px-3.5">
                         <RiskBadge probability={row.pneumonia} />
                       </td>
-                      <td className="px-2 py-3 min-[1400px]:px-3.5">
+                      <td className="px-2 py-3 min-[1480px]:px-3.5">
                         <ModalityBadges availability={row.availability} />
                       </td>
-                      <td className="whitespace-nowrap px-2 py-3 min-[1400px]:px-3.5 max-[1399px]:hidden text-xs text-ink-secondary">
+                      <td className="whitespace-nowrap px-2 py-3 min-[1480px]:px-3.5 max-[1479px]:hidden text-xs text-ink-secondary">
                         {row.lastScoredAt ? relativeTime(row.lastScoredAt) : 'No analyses yet'}
                       </td>
-                      <td className="whitespace-nowrap px-2 py-3 pr-5 min-[1400px]:pl-3.5 text-right">
+                      <td className="whitespace-nowrap px-2 py-3 pr-5 min-[1480px]:pl-3.5 text-right">
                         <Link
                           to={`/analyze/new?stayId=${row.stayId}`}
                           className="text-xs font-semibold text-accent-ink hover:underline"

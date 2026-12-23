@@ -345,7 +345,10 @@ function PatientPicker({ onPick }: { onPick: (stayId: string) => void }) {
             ))}
           </select>
           <span className="text-sm text-ink-muted">or</span>
-          <Link to="/patients?add=1" className="text-sm font-semibold text-accent-ink underline">
+          <Link
+            to="/patients?add=1"
+            className="tap text-sm font-semibold text-accent-ink underline"
+          >
             Add a new patient
           </Link>
         </div>

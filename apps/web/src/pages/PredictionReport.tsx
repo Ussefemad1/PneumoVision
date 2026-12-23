@@ -127,7 +127,7 @@ export function PredictionReportPage() {
               {stay && (
                 <Link
                   to={stay.status === 'adhoc' ? '/analyze' : `/stays/${data.stayId}`}
-                  className="hover:underline"
+                  className="tap hover:underline"
                 >
                   {stay.status === 'adhoc' ? 'Analyses' : stay.patient.pseudoId}
                 </Link>
@@ -230,9 +230,9 @@ export function PredictionReportPage() {
                         <span className="truncate text-sm text-ink-secondary">
                           {MODALITY_LABELS[w.key]}
                         </span>
-                        <span className="h-2.5 overflow-hidden rounded-full bg-surface-3">
+                        <span className="h-2 overflow-hidden bg-surface-3">
                           <span
-                            className="grow-bar block h-full rounded-full bg-accent"
+                            className="grow-bar block h-full bg-accent"
                             style={{ width: `${Math.max(2, share * 100)}%` }}
                           />
                         </span>

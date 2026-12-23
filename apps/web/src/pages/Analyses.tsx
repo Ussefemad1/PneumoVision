@@ -356,7 +356,7 @@ function AnalysisCard({
         {!readOnly && analysis.status === 'done' && (
           <Link
             to={`/predictions/${analysis.predictionId}`}
-            className="whitespace-nowrap text-xs font-semibold text-accent-ink hover:underline"
+            className="tap whitespace-nowrap text-xs font-semibold text-accent-ink hover:underline"
           >
             View result
           </Link>
@@ -442,7 +442,7 @@ function AnalysisRow({
           {analysis.status === 'done' && (
             <Link
               to={`/predictions/${analysis.predictionId}`}
-              className="whitespace-nowrap text-xs font-semibold text-accent-ink hover:underline"
+              className="tap whitespace-nowrap text-xs font-semibold text-accent-ink hover:underline"
             >
               View result
             </Link>

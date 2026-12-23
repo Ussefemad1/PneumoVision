@@ -93,11 +93,13 @@ export function StayPage() {
 
       <StayTabs tab={tab} onTab={(item) => setParams(item === 'overview' ? {} : { tab: item })} />
 
-      {tab === 'overview' && <OverviewTab stay={stay} />}
-      {tab === 'vitals' && <VitalsTab stayId={stayId} />}
-      {tab === 'imaging' && <ImagingTab stayId={stayId} />}
-      {tab === 'notes' && <NotesTab stayId={stayId} />}
-      {tab === 'predictions' && <PredictionsTab stayId={stayId} />}
+      <div key={tab} className="tab-panel">
+        {tab === 'overview' && <OverviewTab stay={stay} />}
+        {tab === 'vitals' && <VitalsTab stayId={stayId} />}
+        {tab === 'imaging' && <ImagingTab stayId={stayId} />}
+        {tab === 'notes' && <NotesTab stayId={stayId} />}
+        {tab === 'predictions' && <PredictionsTab stayId={stayId} />}
+      </div>
     </div>
   );
 }
@@ -142,7 +144,11 @@ function StayTabs({ tab, onTab }: { tab: Tab; onTab: (tab: Tab) => void }) {
           {item === 'predictions' ? 'Analyses' : item}
         </button>
       ))}
-      <span aria-hidden="true" className="tab-line" style={line} />
+      <span
+        aria-hidden="true"
+        className="tab-line"
+        style={{ top: line.top, transform: `translateX(${line.left}px) scaleX(${line.width})` }}
+      />
     </nav>
   );
 }
